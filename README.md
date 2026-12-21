@@ -1,10 +1,10 @@
 # WorkSphere
 
-### Enterprise Project & Team Management SaaS Platform
+### Enterprise Project and Team Management SaaS Platform
 
 WorkSphere is a multi-tenant SaaS platform designed to help organizations manage projects, tasks, teams, user access, subscriptions, and support operations through a centralized application.
 
-The project is being developed with an emphasis on **clean architecture, modular design, security, database isolation, scalability, and maintainability**.
+The project emphasizes **clean architecture, modular design, security, database isolation, scalability, and maintainability**.
 
 > **Project Status:** Under Development  
 > Architecture and core requirements documentation have been established. Application implementation is being planned and developed incrementally.
@@ -86,7 +86,7 @@ WorkSphere aims to address these challenges through a centralized, modular, and 
 
 The following features define the intended product scope. They should not be interpreted as already implemented.
 
-| Module | Planned capabilities |
+| Module | Planned Capabilities |
 |---|---|
 | Organization Management | Organization registration and administration |
 | User Management | User creation, activation and deactivation |
@@ -118,7 +118,7 @@ The selected technology stack is:
 | Source Control | Git / GitHub |
 | CI/CD | Azure DevOps |
 
-The technology stack may be refined as implementation progresses, with architectural changes documented through explicit decisions.
+The technology stack may be refined as implementation progresses. Architectural changes will be documented through explicit decisions.
 
 ---
 
@@ -131,7 +131,6 @@ The application is designed as a cohesive system with independently owned busine
 ### High-Level Architecture
 
 ```text
-                  ```text
                          Users
                            |
                            v
@@ -146,22 +145,24 @@ The application is designed as a cohesive system with independently owned busine
                            v
                     Application Layer
                            |
-       +-------------------+-------------------+
-       |                   |                   |
-       v                   v                   v
-    Identity            Projects            Support
-       |                   |                   |
-       v                   v                   v
-   User Access       Project & Task       Tickets & SLA
-                      Management          Management
-
-       +-------------------+-------------------+
-       |                   |                   |
-       v                   v                   v
-  Subscription         Entitlement            Audit
-  Management           Management            Module
-       |                   |                   |
-       +-------------------+-------------------+
+          +----------------+----------------+
+          |                |                |
+          v                v                v
+       Identity         Projects          Support
+          |                |                |
+          v                v                v
+     User Access      Project & Task    Tickets & SLA
+                       Management       Management
+          |                |                |
+          +----------------+----------------+
+                           |
+          +----------------+----------------+
+          |                |                |
+          v                v                v
+    Subscription       Entitlement         Audit
+     Management        Management         Module
+          |                |                |
+          +----------------+----------------+
                            |
                            v
                     Data Access Layer
@@ -171,6 +172,11 @@ The application is designed as a cohesive system with independently owned busine
               v                         v
         Control Plane              Tenant Databases
           Database               (One per Organization)
+              |                         |
+              |                         +-- Projects
+              |                         +-- Project Members
+              |                         +-- Tasks
+              |                         +-- Task Comments
               |
               +-- Identity
               +-- Subscription
@@ -214,13 +220,15 @@ The architecture separates platform-wide information from organization-specific 
 The Control Plane maintains platform-wide information, including:
 
 - Organizations.
-- User identities and memberships.
+- User identities and organization memberships.
 - Tenant database metadata.
 - Role and permission catalogues.
 - Subscription information.
 - Feature entitlements.
 - Centralized support operations.
 - Audit records.
+
+The Control Plane is shared by the platform and contains data owned by different logical modules.
 
 ### 2. Tenant Database
 
@@ -252,7 +260,17 @@ Tenant database credentials are not stored in JWTs or exposed to the frontend.
 
 Organization registration is designed to trigger automatic tenant database provisioning.
 
-The provisioning workflow includes database creation, migrations, metadata registration, initial administrator creation, and organization activation after successful completion.
+The provisioning workflow includes:
+
+1. Creating the organization with a provisioning status.
+2. Preparing the organization's initial platform configuration.
+3. Creating the tenant database.
+4. Applying the required database migrations.
+5. Registering tenant database metadata and its secure credential reference.
+6. Creating the initial organization administrator.
+7. Activating the organization after mandatory provisioning steps succeed.
+
+The workflow must support safe retries and recovery from provisioning failures.
 
 ---
 
@@ -265,17 +283,29 @@ Key principles include:
 - Server-side authentication and authorization.
 - Strict organization-level data isolation.
 - One organization membership per user.
-- One assigned organization role per user.
+- One assigned organization role per user at a time.
 - Organization-managed custom roles.
-- Centralized permission definitions.
+- Centrally defined permissions.
 - Backend enforcement of protected operations.
 - Secure tenant database credential management.
 - Audit logging of important operations.
 
+### Subscription Entitlements and User Permissions
+
 Subscription entitlements and user permissions are separate concepts:
 
-- Subscription entitlements determine which features an organization can access.
-- User permissions determine which actions an individual user can perform within those features.
+- **Subscription entitlements** determine which features an organization can access.
+- **User permissions** determine which actions an individual user can perform within those features.
+
+An organization must have access to a feature through its subscription or entitlement before an individual user's permissions can authorize actions within that feature.
+
+### Role Management
+
+WorkSphere provides default role templates that organizations can use to create their own organization-specific roles.
+
+Organizations manage their own roles and assign permissions from the platform's permission catalogue.
+
+A user has one assigned organization role at a time in the initial version.
 
 ---
 
@@ -291,8 +321,9 @@ The database architecture follows these principles:
 6. Database migrations are managed by their owning modules.
 7. Database credentials are securely managed.
 8. Organization data remains isolated.
+9. Changes within one module should have minimal impact on unrelated modules.
 
-The objective is to minimize the impact of changes to one module on unrelated modules.
+The objective is to achieve loose coupling and maintainable module boundaries without introducing unnecessary distributed-system complexity.
 
 ---
 
@@ -321,7 +352,7 @@ These documents establish the current design baselines. Their individual version
 
 ## Development Roadmap
 
-Development will proceed incrementally.
+Development will proceed incrementally, following architectural dependencies and implementation readiness.
 
 | Phase | Focus | Status |
 |---|---|---|
@@ -329,17 +360,20 @@ Development will proceed incrementally.
 | 2 | Core database design | Completed |
 | 3 | Subscription requirements | Completed |
 | 4 | Support requirements | Completed |
-| 5 | Support module implementation planning | In Progress |
-| 6 | Identity and authentication implementation | Planned |
-| 7 | Tenant provisioning | Planned |
+| 5 | Implementation planning and support-agent identity design | In Progress |
+| 6 | Platform identity and authentication foundation | Planned |
+| 7 | Tenant database provisioning | Planned |
 | 8 | Organization and user management | Planned |
 | 9 | Role and permission management | Planned |
-| 10 | Project and task management | Planned |
-| 11 | Subscription and entitlement implementation | Planned |
-| 12 | Support module implementation | Planned |
-| 13 | Testing, security and deployment | Planned |
+| 10 | Support-agent authentication and Support Module foundation | Planned |
+| 11 | Support plans and organization support-plan assignments | Planned |
+| 12 | Support tickets and ticket communication | Planned |
+| 13 | Audit and SLA integration | Planned |
+| 14 | Project and task management | Planned |
+| 15 | Subscription and entitlement implementation | Planned |
+| 16 | Integration testing, security hardening and deployment | Planned |
 
-Roadmap statuses will be updated as work is completed and verified.
+The roadmap may be refined as implementation reveals additional dependencies. Statuses will be updated only when work is completed and verified.
 
 ---
 
@@ -347,9 +381,9 @@ Roadmap statuses will be updated as work is completed and verified.
 
 WorkSphere is currently under development.
 
-The application setup and execution instructions will be added after the frontend and backend project foundations are established.
+Application setup and execution instructions will be added after the frontend and backend project foundations are established.
 
-The architecture and requirements documentation can be explored directly through the links above.
+For now, you can explore the architecture and requirements documentation through the links in the [Project Documentation](#project-documentation) section.
 
 ---
 
