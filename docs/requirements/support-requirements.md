@@ -585,7 +585,24 @@ Auditable actions shall include:
 - Ticket closure and reopening.
 - Administrative support operations.
 
-Audit records shall identify the actor, organization where applicable, action, affected entity, timestamp, and correlation identifier where available.
+Each audit record shall identify:
+
+- Actor type.
+- Actor identifier, where applicable.
+- Organization identifier, where applicable.
+- Module code.
+- Action performed.
+- Affected entity type and identifier.
+- Event timestamp.
+- Correlation identifier, where available.
+
+Support-agent actions shall be recorded using the `SupportAgent` actor type and the corresponding support-agent identifier.
+
+Organization-user actions shall be recorded using the `OrganizationUser` actor type and the corresponding organization-user identifier.
+
+Automated operations shall use the `System` actor type.
+
+The Support Module shall send audit information through the Audit Module's published application contract. It shall not directly create or modify Audit Module database records.
 
 Audit records shall not contain secrets or unnecessary sensitive information.
 

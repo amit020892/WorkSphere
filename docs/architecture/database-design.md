@@ -709,13 +709,14 @@ Ticket updates belong to the Support module and must reference a ticket owned by
 
 ### 11.1 AuditLogs
 
-Stores significant platform and organization activities.
+Stores significant platform-wide and organization-level activities.
 
 | Column | Type | Constraints |
 |---|---|---|
 | AuditLogId | uniqueidentifier | PK |
 | OrganizationId | uniqueidentifier | NULL |
-| ActorUserId | uniqueidentifier | NULL |
+| ActorType | nvarchar(30) | NOT NULL |
+| ActorId | uniqueidentifier | NULL |
 | ModuleCode | nvarchar(50) | NOT NULL |
 | Action | nvarchar(100) | NOT NULL |
 | EntityType | nvarchar(100) | NOT NULL |
@@ -723,6 +724,26 @@ Stores significant platform and organization activities.
 | Details | nvarchar(max) | NULL |
 | OccurredAtUtc | datetime2 | NOT NULL |
 | CorrelationId | nvarchar(100) | NULL |
+
+**Actor identity rules**
+
+`ActorType` identifies the category of actor responsible for an action.
+
+Version 1 shall support:
+
+- `OrganizationUser` — an authenticated WorkSphere organization user.
+- `SupportAgent` — an authenticated WorkSphere support agent.
+- `System` — an automated platform process.
+
+`ActorId` stores the identifier of the actor within the identity model represented by `ActorType`.
+
+For `System` actions, `ActorId` may be NULL.
+
+The Audit Module shall treat `ActorId` as a logical reference. It shall not introduce foreign keys to Identity or Support tables owned by other modules.
+
+The Audit Module shall validate actor information through appropriate application contracts when validation is required.
+
+**Audit requirements**
 
 Audit records must capture relevant activities such as:
 
@@ -733,9 +754,10 @@ Audit records must capture relevant activities such as:
 - Feature entitlement overrides.
 - Tenant provisioning.
 - Support-ticket changes.
-- Administrative actions.
+- Support-agent administrative actions.
+- Automated platform operations.
 
-Audit data should be append-only for normal application operations.
+Audit data shall be append-only for normal application operations.
 
 Sensitive information such as passwords, access tokens, secret values, and full connection strings must never be recorded.
 
