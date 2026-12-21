@@ -279,7 +279,7 @@ The ticket creation process shall:
 3. Validate that the user belongs to the organization.
 4. Validate that the organization is eligible to submit support requests.
 5. Validate the ticket subject and description.
-6. Assign an initial priority according to the configured rules.
+6. Assign the default priority Normal.
 7. Create the support ticket.
 8. Record its creation timestamp.
 
@@ -334,7 +334,7 @@ Version 1 shall support the following priority levels:
 | Normal | A product issue or request affects normal work but a workaround may exist |
 | Low | General guidance, minor issue, or non-urgent request |
 
-The initial priority may be assigned according to the impact described by the requester.
+The initial priority shall be Normal.
 
 Authorized support agents shall be able to update priority after reviewing the issue.
 
