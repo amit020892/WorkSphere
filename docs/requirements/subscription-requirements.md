@@ -125,7 +125,12 @@ Each plan shall have:
 - Associated features.
 - Creation and modification timestamps.
 
-Pricing and billing-cycle attributes may be introduced when billing integration is implemented.
+Each subscription plan shall maintain:
+
+- Price.
+- Billing cycle.
+
+These attributes shall be managed as part of subscription plan configuration. Automated payment processing and payment gateway integration remain outside the scope of the initial implementation.
 
 ### 4.2 Initial Plan Categories
 
