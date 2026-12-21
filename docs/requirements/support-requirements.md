@@ -807,4 +807,4 @@ Any future enhancement that requires additional data structures shall be reflect
 
 **End of Document**
 
-**Version 1.0 — Support Requirements Baseline**
+**Version 1.1 — Proposed Support Requirements Baseline**
