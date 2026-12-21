@@ -415,12 +415,15 @@ An authorized organization user or support agent, according to the permitted wor
 
 Reopening shall:
 
-- Change the ticket status.
-- Update its modification timestamp.
-- Preserve previous communication.
-- Record the status change.
+1. Change the ticket status according to the permitted status transitions.
+2. Update its modification timestamp.
+3. Preserve previous ticket communication and status history.
+4. Record the status change through the Audit Module.
+5. Clear or appropriately update `ClosedAtUtc` when a closed ticket is reopened.
 
-The support policy shall determine how reopening affects SLA calculations. Version 1 shall not silently reset the original response-time measurement.
+The impact of reopening on SLA measurements shall follow the rules defined in Section 9.5.
+
+Version 1 shall not reset the original response-time or first-resolution measurements when a ticket is reopened. Separate SLA measurement cycles for reopened tickets are outside the scope of Version 1.
 
 ## 9. Service-Level Requirements
 
