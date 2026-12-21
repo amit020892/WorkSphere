@@ -443,23 +443,18 @@ If configured, the target represents the expected elapsed time between ticket cr
 
 A resolution target shall not be required when the support plan does not define one.
 
-### 9.3 SLA Calculation
+### Section 9.3 — SLA Calculation
 
-For Version 1, the system shall calculate SLA measurements using UTC timestamps and elapsed hours.
+Replace the final calculation paragraph with:
 
-The following rules shall apply:
+The system shall calculate SLA deadlines and elapsed measurements using:
 
-1. The support plan assigned to the organization at the time of ticket creation shall determine the ticket's response-time and optional resolution-time targets.
-2. The system shall identify the applicable organization support-plan assignment using its effective start and end dates.
-3. Historical organization support-plan assignments shall be retained and their effective dates shall not be silently modified.
-4. Once a support plan has been used in an organization assignment, its response-time and resolution-time targets shall not be modified. A different set of targets shall require a new support plan.
-5. The response-time measurement shall run from ticket creation until the first meaningful response from an authorized support agent.
-6. The resolution-time measurement, when a resolution target is configured, shall run from ticket creation until the ticket's first transition to `Resolved`.
-7. An automatic ticket-creation acknowledgement shall not count as a meaningful support-agent response.
+- The applicable support-plan targets.
+- The ticket creation timestamp.
+- Support ticket communication history to identify the first meaningful support-agent response.
+- Audit Module status-change records to identify the ticket's first transition to `Resolved`.
 
-The system shall calculate SLA deadlines and elapsed measurements from the applicable support-plan targets, ticket creation timestamp, and ticket update history.
-
-The current database design does not contain dedicated persisted SLA deadline or breach fields. SLA deadline and breach information shall therefore be calculated from existing support-plan, assignment, ticket, and update data unless a future database revision introduces dedicated SLA tracking.
+The Audit Module shall preserve the timestamp and relevant status-change information required for historical SLA calculations. Reopening a ticket shall not overwrite the original resolution event.
 
 ### 9.4 SLA Breach Identification
 
