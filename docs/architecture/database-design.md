@@ -1,265 +1,1118 @@
-# WorkSphere — Database Design Updates
+# WorkSphere — Database Design
 
-**Document Version:** 1.1  
-**Status:** Draft  
-**Database Engine:** Microsoft SQL Server
-
-These changes extend the existing database design. They do not change the database-per-tenant architecture.
+**Document Version:** 3.0  
+**Status:** Final — Baseline for Implementation  
+**Last Updated:** 21 December 2026
 
 ---
 
-## 1. Add Section 3.4.1 — RoleTemplatePermissions
+## 1. Purpose
 
-Insert this section immediately after `3.4 RoleTemplates` and before `3.5 OrganizationRoles`.
+This document defines the database architecture, logical modules, table ownership, relationships, constraints, and data-integrity rules for WorkSphere.
 
-### 3.4.1 RoleTemplatePermissions
+The primary database-design objectives are:
 
-Stores the default permissions assigned to each WorkSphere role template.
+1. Strict organization-level data isolation.
+2. Loose coupling between business modules.
+3. Clear ownership of tables and database operations.
+4. Minimal impact when an individual module changes.
+5. Consistent data integrity and security.
+6. Support for future scalability without unnecessary infrastructure complexity.
+7. Maintainable Entity Framework Core implementation.
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| RoleTemplateId | UNIQUEIDENTIFIER | PK, FK |
-| PermissionId | UNIQUEIDENTIFIER | PK, FK |
-| CreatedAt | DATETIME2 | NOT NULL |
+This document is the baseline for database implementation. Any change to these decisions should be documented through an architecture decision record (ADR).
 
-**Primary key:**
+## 2. Database Architecture
 
-`(RoleTemplateId, PermissionId)`
+WorkSphere uses a database-per-tenant architecture combined with a modular monolith application architecture.
 
-**Relationships:**
+There are two database categories:
 
-- One role template can contain multiple permissions.
-- One permission can belong to multiple role templates.
-- Both references point to centrally managed Control Plane records.
+### 2.1 Control Plane Database
 
-This table defines the default permission set for each WorkSphere role template.
+The Control Plane database stores platform-wide information required to operate WorkSphere.
 
-During organization provisioning, the application shall:
+It manages:
 
-1. Read the selected role template.
-2. Read its associated permissions from RoleTemplatePermissions.
-3. Create an organization-specific role.
-4. Copy the template's permissions into OrganizationRolePermissions.
-5. Preserve the organization-specific role independently of future template changes.
+- Organizations
+- User identities
+- Authentication-related information
+- Organization-specific roles and permissions
+- Subscription plans
+- Feature entitlements
+- Tenant database metadata
+- Tenant provisioning operations
+- WorkSphere support operations
+- Audit records
 
-The platform must not assign all permissions to every default role.
+There is one shared Control Plane database for the WorkSphere platform.
 
----
+### 2.2 Tenant Database
 
-## 2. Update Section 3.2 — Users
+Every organization receives its own dedicated database.
 
-Add the following constraint to the Users table:
+A tenant database stores organization-specific operational information, including:
 
-| Column combination | Constraint |
-|---|---|
-| OrganizationId, UserId | UNIQUE |
+- Projects
+- Project members
+- Tasks
+- Task comments
+- Future organization-level operational modules
 
-The existing `UserId` primary key remains unchanged.
+Tenant data must never be shared between organizations.
 
-This additional unique key allows other Control Plane tables to reference a user while also enforcing organization consistency.
-
-The existing composite foreign key:
-
-`(OrganizationId, RoleId) REFERENCES OrganizationRoles(OrganizationId, RoleId)`
-
-must remain in place.
-
----
-
-## 3. Update Section 3.15 — SupportTickets
-
-The existing design has separate organization and creator references. This does not guarantee that the creator belongs to the ticket's organization.
-
-Replace the existing creator foreign key with a composite foreign key.
-
-| Column combination | Constraint |
-|---|---|
-| OrganizationId, CreatedByUserId | Composite FK to Users(OrganizationId, UserId) |
-
-The ordinary `OrganizationId` foreign key to Organizations remains.
-
-The resulting rules are:
-
-- Every support ticket belongs to one organization.
-- Every customer-created support ticket has a creator.
-- The creator must belong to the same organization.
-- A user from another organization cannot be recorded as the ticket creator.
-
-For the initial release, customer-created tickets must satisfy this rule. If platform support agents later need to create tickets on behalf of customers, that workflow should be modeled explicitly rather than weakening this constraint.
-
----
-
-## 4. Update Section 3.11 — OrganizationSubscriptions
-
-Add the following column:
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| IsCurrent | BIT | NOT NULL, DEFAULT 0 |
-
-`IsCurrent` identifies the subscription record currently effective for an organization.
-
-Add a filtered unique index:
-
-```sql
-CREATE UNIQUE INDEX UX_OrganizationSubscriptions_Organization_Current
-ON dbo.OrganizationSubscriptions (OrganizationId)
-WHERE IsCurrent = 1;
-```
-
-This guarantees that an organization cannot have more than one current subscription record.
-
-Historical subscription records remain in the table with `IsCurrent = 0`.
-
-The application must update the previous and new subscription records in a single database transaction when a subscription changes.
-
-The subscription lifecycle service is responsible for ensuring that an organization has the appropriate current subscription before activation.
-
----
-
-## 5. Update Section 5.1 — Control Plane ER Diagram
-
-Add the following relationships to the existing Control Plane Mermaid ER diagram:
+### 2.3 High-Level Architecture
 
 ```mermaid
-erDiagram
-    RoleTemplates ||--o{ RoleTemplatePermissions : defines
-    Permissions ||--o{ RoleTemplatePermissions : included_in
+flowchart TB
+    API[WorkSphere API]
 
-    Organizations ||--o{ Users : employs
-    Organizations ||--o{ SupportTickets : raises
-    Users ||--o{ SupportTickets : creates
+    API --> CP[Control Plane Database]
 
-    Organizations ||--o{ OrganizationRoles : defines
-    RoleTemplates o|--o{ OrganizationRoles : copied_from
+    CP --> ID[Identity]
+    CP --> AUTH[Authorization]
+    CP --> SUB[Subscription]
+    CP --> ENT[Entitlement]
+    CP --> TM[Tenant Management]
+    CP --> SUP[Support]
+    CP --> AUD[Audit]
 
-    OrganizationRoles ||--o{ OrganizationRolePermissions : grants
-    Permissions ||--o{ OrganizationRolePermissions : included_in
+    TM --> T1[Tenant Database A]
+    TM --> T2[Tenant Database B]
+    TM --> T3[Tenant Database C]
+
+    T1 --> P1[Projects Schema]
+    T1 --> TK1[Tasks Schema]
+
+    T2 --> P2[Projects Schema]
+    T2 --> TK2[Tasks Schema]
+
+    T3 --> P3[Projects Schema]
+    T3 --> TK3[Tasks Schema]
 ```
 
-Keep the other existing relationships in the diagram.
+## 3. Database Modularity Strategy
 
-Note: The support-ticket creator relationship is enforced using a composite foreign key, not merely a UserId relationship.
+### 3.1 Selected Approach
 
----
+WorkSphere will use **logical modularity**, not a separate physical database for every business module.
 
-## 6. Update Section 6 — Relationship Summary
+This means:
 
-Add these relationships:
+- One Control Plane physical database.
+- Multiple independently owned logical modules.
+- Separate EF Core `DbContext` for each module.
+- Separate database schemas for module-owned tables.
+- Explicit contracts for communication between modules.
+- No unrestricted cross-module table access.
 
-| Relationship | Cardinality | Bridge / implementation |
+Tenant databases will follow the same principle.
+
+### 3.2 Why This Approach?
+
+Separate physical databases for every module would introduce additional operational complexity, distributed transactions, and deployment overhead.
+
+For the initial version, logical separation provides a practical balance between maintainability and scalability.
+
+If a module eventually needs independent scaling or deployment, it can be extracted into a separate service and database.
+
+### 3.3 Database Ownership Rules
+
+The following rules are mandatory:
+
+1. Every table must have exactly one owning module.
+2. A module can create, read, update, and delete its own tables.
+3. A module must not directly modify another module's tables.
+4. A module must not depend on another module's internal EF Core entities.
+5. Cross-module communication must use explicit application contracts.
+6. Each module owns its EF Core `DbContext`, entity configurations, and migrations.
+7. Database schemas must reflect module ownership.
+8. Shared infrastructure must not become a shared business-data access layer.
+
+Separate `DbContext` instances alone do not guarantee loose coupling. Project references, code visibility, database permissions, and architecture tests must also enforce these boundaries.
+
+### 3.4 Module Communication
+
+Modules communicate through application-level interfaces.
+
+For example, the Projects module should not query subscription tables to determine whether an organization can use project management.
+
+Instead, it should use an entitlement contract such as:
+
+```csharp
+public interface IFeatureEntitlementService
+{
+    Task<bool> IsFeatureEnabledAsync(
+        Guid organizationId,
+        string featureCode,
+        CancellationToken cancellationToken);
+}
+```
+
+Similarly, authorization decisions should be requested through an authorization contract rather than by directly querying role tables.
+
+Cross-module workflows must be coordinated explicitly. Use an outbox or other reliable messaging mechanism when a workflow requires durable event delivery.
+
+## 4. Control Plane Database
+
+The Control Plane database contains the following logical modules.
+
+| Module | Schema | Responsibility |
 |---|---|---|
-| RoleTemplate → Permission | Many-to-many | RoleTemplatePermissions |
-| OrganizationRole → Permission | Many-to-many | OrganizationRolePermissions |
-| Organization → Current Subscription | One-to-zero-or-one | Filtered unique index on IsCurrent |
-| Organization → Subscription History | One-to-many | OrganizationSubscriptions |
+| Identity | `identity` | Users and authentication identities |
+| Authorization | `authorization` | Roles, permissions, and assignments |
+| Subscription | `subscription` | Plans and organization subscriptions |
+| Entitlement | `entitlement` | Features and organization feature access |
+| Tenant Management | `tenant` | Tenant database registration and provisioning |
+| Support | `support` | Support plans, agents, tickets, and updates |
+| Audit | `audit` | Platform audit records |
+
+Each module owns its tables and its corresponding EF Core `DbContext`.
 
 ---
 
-## 7. Update Section 7 — Important Database Constraints
+## 5. Identity Module
 
-Add these subsections.
+**Schema:** `identity`  
+**DbContext:** `IdentityDbContext`
 
-### 7.6 Role template permission uniqueness
+### 5.1 Organizations
 
-The primary key of RoleTemplatePermissions is:
+Stores organization registration and lifecycle information.
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationId | uniqueidentifier | PK |
+| Name | nvarchar(200) | NOT NULL |
+| Slug | nvarchar(100) | NOT NULL, UNIQUE |
+| Email | nvarchar(256) | NOT NULL |
+| Status | nvarchar(30) | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+Suggested organization statuses:
+
+- Provisioning
+- Active
+- Suspended
+- Failed
+- Deactivated
+
+### 5.2 Users
+
+Stores organization user accounts and identity information.
+
+| Column | Type | Constraints |
+|---|---|---|
+| UserId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| Email | nvarchar(256) | NOT NULL |
+| NormalizedEmail | nvarchar(256) | NOT NULL |
+| PasswordHash | nvarchar(max) | NULL |
+| FirstName | nvarchar(100) | NOT NULL |
+| LastName | nvarchar(100) | NOT NULL |
+| IsActive | bit | NOT NULL |
+| EmailConfirmed | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+Constraints:
+
+- One user belongs to exactly one organization.
+- A user cannot belong to multiple organizations.
+- Unique constraint on `(OrganizationId, NormalizedEmail)`.
+- `OrganizationId` references the organization through the Identity module's organization ownership boundary.
+- Users must have one organization role assignment, managed by the Authorization module.
+- A user must not be activated until organization provisioning succeeds.
+
+**Important:** Organization ownership and user identity are managed by the Identity module. The Authorization module manages role assignments independently.
+
+Authentication-related fields may be expanded later to support external identity providers, refresh tokens, multi-factor authentication, and login history.
+
+---
+
+## 6. Authorization Module
+
+**Schema:** `authorization`  
+**DbContext:** `AuthorizationDbContext`
+
+### 6.1 RoleTemplates
+
+Stores WorkSphere-provided default role templates.
+
+| Column | Type | Constraints |
+|---|---|---|
+| RoleTemplateId | uniqueidentifier | PK |
+| Name | nvarchar(100) | NOT NULL |
+| Code | nvarchar(50) | NOT NULL, UNIQUE |
+| Description | nvarchar(500) | NULL |
+| IsActive | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+
+Example templates:
+
+- Admin
+- ProjectManager
+- Developer
+
+Templates are platform-managed. They are copied into organization-specific roles during organization provisioning.
+
+### 6.2 Permissions
+
+Stores the centralized WorkSphere permission catalog.
+
+| Column | Type | Constraints |
+|---|---|---|
+| PermissionId | uniqueidentifier | PK |
+| Name | nvarchar(150) | NOT NULL |
+| Code | nvarchar(100) | NOT NULL, UNIQUE |
+| Description | nvarchar(500) | NULL |
+| ModuleCode | nvarchar(50) | NOT NULL |
+| IsActive | bit | NOT NULL |
+
+Example permission codes:
+
+- `projects.view`
+- `projects.create`
+- `projects.update`
+- `projects.delete`
+- `tasks.assign`
+- `tasks.update`
+- `users.invite`
+- `roles.manage`
+
+Permissions are platform-defined. Organizations can assign allowed permissions to their custom roles but cannot create arbitrary platform permission codes.
+
+### 6.3 RoleTemplatePermissions
+
+Maps default role templates to permissions.
+
+| Column | Type | Constraints |
+|---|---|---|
+| RoleTemplateId | uniqueidentifier | PK, FK |
+| PermissionId | uniqueidentifier | PK, FK |
+
+Composite primary key:
 
 `(RoleTemplateId, PermissionId)`
 
-This prevents duplicate permission assignments to the same template.
+Both foreign keys reference tables owned by the Authorization module.
 
-### 7.7 Support ticket creator organization consistency
+### 6.4 OrganizationRoles
 
-Users must have a unique candidate key:
+Stores organization-specific roles.
 
-`UNIQUE (OrganizationId, UserId)`
-
-SupportTickets must have a composite foreign key:
-
-`(OrganizationId, CreatedByUserId) REFERENCES Users(OrganizationId, UserId)`
-
-This prevents a ticket from referencing a creator from another organization.
-
-### 7.8 Current subscription uniqueness
-
-OrganizationSubscriptions must have a filtered unique index:
-
-`UNIQUE (OrganizationId) WHERE IsCurrent = 1`
-
-This guarantees no more than one current subscription per organization.
-
-### 7.9 Role template permission integrity
-
-Every RoleTemplatePermissions record must reference an existing role template and an existing platform permission.
-
-Every OrganizationRolePermissions record must reference an existing organization role and an existing platform permission.
-
----
-
-## 8. Update Section 8 — Recommended Indexes
-
-Add the following index definitions:
-
-| Table | Index | Purpose |
+| Column | Type | Constraints |
 |---|---|---|
-| Users | UNIQUE (OrganizationId, UserId) | Composite references and organization consistency |
-| RoleTemplatePermissions | PK (RoleTemplateId, PermissionId) | Template permission lookup |
-| OrganizationSubscriptions | UNIQUE filtered (OrganizationId) WHERE IsCurrent = 1 | Enforce one current subscription |
-| SupportTickets | (OrganizationId, CreatedByUserId) | Organization and creator lookup |
+| RoleId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| Name | nvarchar(100) | NOT NULL |
+| Description | nvarchar(500) | NULL |
+| IsSystemRole | bit | NOT NULL |
+| IsActive | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
 
-Retain the existing indexes.
+Constraints:
+
+- Unique `(OrganizationId, Name)`.
+- Default roles are copied from RoleTemplates.
+- Organizations can create custom roles.
+- System roles are protected from unauthorized modification or deletion.
+- Each role belongs to one organization.
+
+### 6.5 OrganizationRolePermissions
+
+Maps organization roles to permissions.
+
+| Column | Type | Constraints |
+|---|---|---|
+| RoleId | uniqueidentifier | PK, FK |
+| PermissionId | uniqueidentifier | PK, FK |
+
+Composite primary key:
+
+`(RoleId, PermissionId)`
+
+### 6.6 UserRoleAssignments
+
+Stores the role assigned to each user.
+
+| Column | Type | Constraints |
+|---|---|---|
+| UserId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| RoleId | uniqueidentifier | NOT NULL |
+| AssignedAtUtc | datetime2 | NOT NULL |
+| AssignedByUserId | uniqueidentifier | NOT NULL |
+
+Constraints:
+
+- One current role per user.
+- `UserId` is unique.
+- Composite relationship `(OrganizationId, RoleId)` references an organization-specific role.
+- The assigned user and role must belong to the same organization.
+- The user must be an active member of the organization.
+
+Where practical, enforce organization consistency with a composite unique key on `(OrganizationId, UserId)` in the Identity module and a composite foreign key from the assignment table. Because these tables have separate module ownership, this cross-module constraint is an explicitly approved exception only if the physical schema and migration strategy support it. Otherwise, validate the relationship through the Identity and Authorization application contracts.
+
+Role assignment and role-management operations must enforce authorization on the server.
+
+**Version 1 decision:** A role is an independent permission set. Role inheritance and role hierarchies are out of scope.
 
 ---
 
-## 9. Update Section 10 — Database Provisioning
+## 7. Subscription Module
 
-Replace step 3 of the existing provisioning process with:
+**Schema:** `subscription`  
+**DbContext:** `SubscriptionDbContext`
 
-**3. Create default organization roles and copy their permissions.**
+### 7.1 SubscriptionPlans
 
-The provisioning workflow shall:
+Stores WorkSphere subscription packages.
 
-1. Read active WorkSphere role templates.
-2. Read each template's permissions from RoleTemplatePermissions.
-3. Create the corresponding OrganizationRoles records.
-4. Copy the mapped permissions into OrganizationRolePermissions.
-5. Record the source RoleTemplateId on each copied organization role.
-6. Complete all role and permission creation within a controlled provisioning operation.
+| Column | Type | Constraints |
+|---|---|---|
+| SubscriptionPlanId | uniqueidentifier | PK |
+| Name | nvarchar(100) | NOT NULL |
+| Code | nvarchar(50) | NOT NULL, UNIQUE |
+| Description | nvarchar(500) | NULL |
+| Price | decimal(18,2) | NOT NULL |
+| BillingCycle | nvarchar(30) | NOT NULL |
+| IsActive | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
 
-If a required template or permission mapping is missing, provisioning must fail safely and record the error.
+Example plans:
+
+- Basic
+- Professional
+- Enterprise
+
+### 7.2 OrganizationSubscriptions
+
+Stores subscription assignments for organizations.
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationSubscriptionId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| SubscriptionPlanId | uniqueidentifier | NOT NULL |
+| StartDateUtc | datetime2 | NOT NULL |
+| EndDateUtc | datetime2 | NULL |
+| Status | nvarchar(30) | NOT NULL |
+| IsCurrent | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+
+Constraints:
+
+- A subscription assignment belongs to one organization.
+- Subscription plans are managed by the Subscription module.
+- An organization can have historical subscription records.
+- A filtered unique index on `OrganizationId` where `IsCurrent = 1` ensures at most one current assignment.
+- Application logic must ensure that current subscription dates and status are valid.
+
+Suggested statuses:
+
+- Pending
+- Trial
+- Active
+- PastDue
+- Cancelled
+- Expired
+- Suspended
+
+The subscription module does not directly grant permissions to users. It provides the subscription information used by the Entitlement module.
 
 ---
 
-## 10. Update Section 12 — Database Design Acceptance Criteria
+## 8. Entitlement Module
 
-Add these acceptance criteria:
+**Schema:** `entitlement`  
+**DbContext:** `EntitlementDbContext`
 
-- Default role templates have explicit permission mappings.
-- Organization provisioning copies template permissions correctly.
-- Organization-specific role permissions can be changed independently.
-- Support ticket creators must belong to the ticket's organization.
-- An organization cannot have more than one current subscription.
-- Historical subscription records are retained.
-- Database constraints enforce these organization-consistency rules.
+### 8.1 FeatureCatalog
+
+Stores features available in WorkSphere.
+
+| Column | Type | Constraints |
+|---|---|---|
+| FeatureId | uniqueidentifier | PK |
+| Name | nvarchar(150) | NOT NULL |
+| Code | nvarchar(100) | NOT NULL, UNIQUE |
+| Description | nvarchar(500) | NULL |
+| IsActive | bit | NOT NULL |
+
+Example features:
+
+- Project Management
+- Task Management
+- Advanced Reporting
+- Team Management
+- Custom Roles
+
+### 8.2 PlanFeatures
+
+Maps subscription plans to available features.
+
+| Column | Type | Constraints |
+|---|---|---|
+| SubscriptionPlanId | uniqueidentifier | PK |
+| FeatureId | uniqueidentifier | PK |
+
+Composite primary key:
+
+`(SubscriptionPlanId, FeatureId)`
+
+These are logical references to the Subscription module's plan identifiers. They are validated through the subscription application contract rather than unrestricted cross-module table access.
+
+### 8.3 OrganizationFeatureOverrides
+
+Stores organization-specific feature entitlement overrides.
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationFeatureOverrideId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| FeatureId | uniqueidentifier | NOT NULL |
+| IsEnabled | bit | NOT NULL |
+| Reason | nvarchar(500) | NULL |
+| ValidFromUtc | datetime2 | NOT NULL |
+| ValidUntilUtc | datetime2 | NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| CreatedBy | uniqueidentifier | NOT NULL |
+
+Constraints:
+
+- One effective override per organization and feature at a time in Version 1.
+- Overrides can enable or disable features independently of the plan mapping.
+- Changes must be auditable.
+- Expired overrides must not be treated as active.
+
+### 8.4 Feature Entitlement Evaluation
+
+The effective feature entitlement is calculated using:
+
+1. Organization subscription status.
+2. Subscription plan features.
+3. Organization-specific feature overrides.
+4. Platform-level restrictions, where applicable.
+
+The final entitlement decision is made by the Entitlement module.
+
+**Important distinction:**
+
+- Subscription determines what package an organization has purchased.
+- Entitlement determines which features the organization can access.
+- Authorization determines what an individual user can do within those features.
+
+A subscription downgrade must not delete existing tenant data. It may restrict access to features while preserving the underlying records.
 
 ---
 
-## 11. Implementation Notes
+## 9. Tenant Management Module
 
-These updates must be implemented through version-controlled SQL Server migrations.
+**Schema:** `tenant`  
+**DbContext:** `TenantManagementDbContext`
 
-Do not modify production database structures manually.
+### 9.1 TenantDatabases
 
-Recommended migration order:
+Stores tenant database registration and connection-secret metadata.
 
-1. Add the Users composite unique key.
-2. Add RoleTemplatePermissions.
-3. Add the composite SupportTickets foreign key.
-4. Add OrganizationSubscriptions.IsCurrent.
-5. Add the filtered unique index.
-6. Seed the default role-template permission mappings.
-7. Add or update database integration tests.
+| Column | Type | Constraints |
+|---|---|---|
+| TenantDatabaseId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| DatabaseName | nvarchar(200) | NOT NULL |
+| ServerIdentifier | nvarchar(200) | NOT NULL |
+| SecretReference | nvarchar(500) | NOT NULL |
+| Provider | nvarchar(50) | NOT NULL |
+| Status | nvarchar(30) | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
 
-Before adding constraints, validate existing records for duplicates and invalid organization references.
+Constraints:
 
-**Document Status:** Draft — pending implementation review and ER diagram validation.
+- One active tenant database registration per organization in Version 1.
+- Database metadata belongs to the Tenant Management module.
+- `SecretReference` identifies the secret in a secure secret store.
+- Plaintext database passwords and connection strings must never be stored in this table.
+
+Suggested statuses:
+
+- Provisioning
+- Active
+- Failed
+- Suspended
+- Decommissioned
+
+### 9.2 ProvisioningOperations
+
+Stores tenant provisioning workflow information.
+
+| Column | Type | Constraints |
+|---|---|---|
+| ProvisioningOperationId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| OperationType | nvarchar(50) | NOT NULL |
+| Status | nvarchar(30) | NOT NULL |
+| AttemptCount | int | NOT NULL |
+| StartedAtUtc | datetime2 | NULL |
+| CompletedAtUtc | datetime2 | NULL |
+| LastError | nvarchar(max) | NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+Provisioning must be:
+
+- Background-driven.
+- Retryable.
+- Idempotent.
+- Logged.
+- Recoverable after partial failure.
+
+The organization must remain in Provisioning status until all mandatory provisioning steps have succeeded.
+
+### 9.3 Organization Registration Workflow
+
+The registration workflow must perform the following steps:
+
+1. Create an organization with Provisioning status.
+2. Assign the default subscription.
+3. Calculate and store initial feature entitlements as required by the entitlement implementation.
+4. Create organization-specific roles from default templates.
+5. Copy template permissions to the new organization roles.
+6. Provision a new tenant database.
+7. Run tenant database migrations.
+8. Store tenant database metadata and secret reference.
+9. Create the initial organization administrator.
+10. Assign the administrator role.
+11. Activate the organization only after successful completion.
+
+If any mandatory step fails, the workflow must record the failure and support safe retry or recovery.
+
+The initial administrator must not be able to access the organization before provisioning is complete.
+
+### 9.4 Tenant Database Resolution
+
+The API must resolve the tenant database server-side.
+
+The process must:
+
+1. Authenticate the user.
+2. Obtain the user's organization identity from trusted authentication context.
+3. Resolve the organization’s tenant database metadata.
+4. Retrieve the required secret using Azure Key Vault or an equivalent secure provider.
+5. Construct the database connection server-side.
+6. Create or retrieve the appropriate tenant module DbContext.
+
+The browser must never provide a trusted tenant connection string or choose an arbitrary tenant database.
+
+Database credentials must not be included in JWT claims.
+
+Use managed identity wherever supported.
+
+---
+
+## 10. Support Module
+
+**Schema:** `support`  
+**DbContext:** `SupportDbContext`
+
+WorkSphere centrally manages organization-level support services.
+
+Support entitlements are distinct from application feature entitlements and user permissions.
+
+### 10.1 SupportPlans
+
+Stores WorkSphere support packages.
+
+| Column | Type | Constraints |
+|---|---|---|
+| SupportPlanId | uniqueidentifier | PK |
+| Name | nvarchar(100) | NOT NULL |
+| Code | nvarchar(50) | NOT NULL, UNIQUE |
+| Description | nvarchar(500) | NULL |
+| ResponseTimeHours | int | NOT NULL |
+| ResolutionTargetHours | int | NULL |
+| IsActive | bit | NOT NULL |
+
+### 10.2 OrganizationSupportPlans
+
+Stores the support plan assigned to an organization.
+
+| Column | Type | Constraints |
+|---|---|---|
+| OrganizationSupportPlanId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| SupportPlanId | uniqueidentifier | NOT NULL |
+| StartDateUtc | datetime2 | NOT NULL |
+| EndDateUtc | datetime2 | NULL |
+| IsActive | bit | NOT NULL |
+
+### 10.3 SupportAgents
+
+Stores WorkSphere support-agent information.
+
+| Column | Type | Constraints |
+|---|---|---|
+| SupportAgentId | uniqueidentifier | PK |
+| DisplayName | nvarchar(200) | NOT NULL |
+| Email | nvarchar(256) | NOT NULL, UNIQUE |
+| IsActive | bit | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+
+Support-agent authentication and authorization may be integrated with a separate platform identity model when the support application is implemented. Do not assume organization user roles are support-agent roles.
+
+### 10.4 SupportTickets
+
+Stores organization support tickets.
+
+| Column | Type | Constraints |
+|---|---|---|
+| SupportTicketId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NOT NULL |
+| CreatedByUserId | uniqueidentifier | NOT NULL |
+| AssignedSupportAgentId | uniqueidentifier | NULL |
+| Subject | nvarchar(250) | NOT NULL |
+| Description | nvarchar(max) | NOT NULL |
+| Priority | nvarchar(30) | NOT NULL |
+| Status | nvarchar(30) | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+| ClosedAtUtc | datetime2 | NULL |
+
+The support module must validate the creator's organization membership through the Identity module contract.
+
+It must also validate that any assigned support agent exists and is active.
+
+### 10.5 SupportTicketUpdates
+
+Stores ticket history and communication.
+
+| Column | Type | Constraints |
+|---|---|---|
+| SupportTicketUpdateId | uniqueidentifier | PK |
+| SupportTicketId | uniqueidentifier | NOT NULL |
+| UpdatedByType | nvarchar(30) | NOT NULL |
+| UpdatedById | uniqueidentifier | NOT NULL |
+| Message | nvarchar(max) | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+
+Ticket updates belong to the Support module and must reference a ticket owned by that module.
+
+---
+
+## 11. Audit Module
+
+**Schema:** `audit`  
+**DbContext:** `AuditDbContext`
+
+### 11.1 AuditLogs
+
+Stores significant platform and organization activities.
+
+| Column | Type | Constraints |
+|---|---|---|
+| AuditLogId | uniqueidentifier | PK |
+| OrganizationId | uniqueidentifier | NULL |
+| ActorUserId | uniqueidentifier | NULL |
+| ModuleCode | nvarchar(50) | NOT NULL |
+| Action | nvarchar(100) | NOT NULL |
+| EntityType | nvarchar(100) | NOT NULL |
+| EntityId | nvarchar(100) | NULL |
+| Details | nvarchar(max) | NULL |
+| OccurredAtUtc | datetime2 | NOT NULL |
+| CorrelationId | nvarchar(100) | NULL |
+
+Audit records must capture relevant activities such as:
+
+- User creation and deactivation.
+- Role creation and permission changes.
+- Role assignments.
+- Subscription changes.
+- Feature entitlement overrides.
+- Tenant provisioning.
+- Support-ticket changes.
+- Administrative actions.
+
+Audit data should be append-only for normal application operations.
+
+Sensitive information such as passwords, access tokens, secret values, and full connection strings must never be recorded.
+
+---
+
+## 12. Tenant Database Design
+
+Each organization has its own tenant database.
+
+The tenant database uses logical module schemas.
+
+| Module | Schema | DbContext |
+|---|---|---|
+| Projects | `projects` | `ProjectDbContext` |
+| Tasks | `tasks` | `TaskDbContext` |
+
+### 12.1 Projects Module
+
+**Schema:** `projects`  
+**DbContext:** `ProjectDbContext`
+
+#### Projects
+
+Stores organization projects.
+
+| Column | Type | Constraints |
+|---|---|---|
+| ProjectId | uniqueidentifier | PK |
+| Name | nvarchar(200) | NOT NULL |
+| Description | nvarchar(max) | NULL |
+| Status | nvarchar(30) | NOT NULL |
+| StartDate | date | NULL |
+| EndDate | date | NULL |
+| CreatedByUserId | uniqueidentifier | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+#### ProjectMembers
+
+Stores users assigned to projects.
+
+| Column | Type | Constraints |
+|---|---|---|
+| ProjectMemberId | uniqueidentifier | PK |
+| ProjectId | uniqueidentifier | NOT NULL |
+| UserId | uniqueidentifier | NOT NULL |
+| AssignedAtUtc | datetime2 | NOT NULL |
+| AssignedByUserId | uniqueidentifier | NOT NULL |
+| IsActive | bit | NOT NULL |
+
+Constraints:
+
+- Unique `(ProjectId, UserId)`.
+- A project member must belong to the same organization as the tenant database.
+- User existence and organization membership must be validated through the Identity module contract.
+- The tenant database must not attempt a foreign key to the Control Plane Users table.
+
+### 12.2 Tasks Module
+
+**Schema:** `tasks`  
+**DbContext:** `TaskDbContext`
+
+#### Tasks
+
+Stores project tasks.
+
+| Column | Type | Constraints |
+|---|---|---|
+| TaskId | uniqueidentifier | PK |
+| ProjectId | uniqueidentifier | NOT NULL |
+| Title | nvarchar(250) | NOT NULL |
+| Description | nvarchar(max) | NULL |
+| AssignedToUserId | uniqueidentifier | NULL |
+| Status | nvarchar(30) | NOT NULL |
+| Priority | nvarchar(30) | NOT NULL |
+| DueDate | datetime2 | NULL |
+| CreatedByUserId | uniqueidentifier | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+#### TaskComments
+
+Stores comments on tasks.
+
+| Column | Type | Constraints |
+|---|---|---|
+| TaskCommentId | uniqueidentifier | PK |
+| TaskId | uniqueidentifier | NOT NULL |
+| UserId | uniqueidentifier | NOT NULL |
+| Comment | nvarchar(max) | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| UpdatedAtUtc | datetime2 | NULL |
+
+Constraints:
+
+- `TaskId` references Tasks within the Tasks module.
+- `AssignedToUserId` and comment `UserId` are logical references to organization users.
+- Assignment and comment creation must validate organization membership.
+- User references must not use Control Plane database foreign keys.
+
+The Task module must validate project membership through an explicit Projects module contract when required by business rules.
+
+---
+
+## 13. Foreign Key and Relationship Strategy
+
+Database foreign keys should enforce relationships within a module's ownership boundary.
+
+### 13.1 Within-Module Relationships
+
+Use normal database foreign keys for relationships between tables owned by the same module.
+
+Examples:
+
+- RoleTemplatePermissions → RoleTemplates
+- RoleTemplatePermissions → Permissions
+- OrganizationRolePermissions → OrganizationRoles
+- OrganizationRolePermissions → Permissions
+- Tasks → TaskComments
+- SupportTickets → SupportTicketUpdates
+
+### 13.2 Cross-Module Relationships
+
+For independently owned modules, use stable identifiers and application-level validation rather than unrestricted cross-module database relationships.
+
+Examples:
+
+- Users reference Organizations.
+- UserRoleAssignments reference Identity users.
+- UserRoleAssignments reference OrganizationRoles.
+- OrganizationSubscriptions reference Organizations.
+- PlanFeatures reference SubscriptionPlans.
+- OrganizationFeatureOverrides reference Organizations.
+- ProjectMembers reference Users.
+- Tasks reference project and user identifiers.
+
+Where a cross-module database constraint is particularly valuable, it must be explicitly documented as an exception and must not create a hidden dependency that prevents independent module migrations.
+
+### 13.3 Why Avoid Unrestricted Cross-Module Foreign Keys?
+
+If every module creates foreign keys directly against another module's tables, schema changes become tightly coupled.
+
+For example, renaming or restructuring a Users table could force changes in multiple unrelated modules.
+
+Stable identifiers and explicit contracts reduce this coupling.
+
+This does not mean that referential integrity can be ignored. The owning module must validate references and handle missing or invalid references safely.
+
+---
+
+## 14. Indexing Strategy
+
+Indexes must be created based on query patterns and measured performance.
+
+Recommended initial indexes:
+
+### Control Plane
+
+| Table | Index |
+|---|---|
+| Organizations | UNIQUE `(Slug)` |
+| Users | UNIQUE `(OrganizationId, NormalizedEmail)` |
+| OrganizationRoles | UNIQUE `(OrganizationId, Name)` |
+| Permissions | UNIQUE `(Code)` |
+| RoleTemplates | UNIQUE `(Code)` |
+| OrganizationSubscriptions | `(OrganizationId, IsCurrent)` with filtered unique index |
+| FeatureCatalog | UNIQUE `(Code)` |
+| OrganizationFeatureOverrides | `(OrganizationId, FeatureId)` |
+| TenantDatabases | UNIQUE `(OrganizationId)` for the active registration |
+| ProvisioningOperations | `(OrganizationId, CreatedAtUtc)` |
+| SupportTickets | `(OrganizationId, Status, CreatedAtUtc)` |
+| SupportTicketUpdates | `(SupportTicketId, CreatedAtUtc)` |
+| AuditLogs | `(OrganizationId, OccurredAtUtc)` |
+
+### Tenant Database
+
+| Table | Index |
+|---|---|
+| Projects | `(Status, CreatedAtUtc)` |
+| ProjectMembers | UNIQUE `(ProjectId, UserId)` |
+| ProjectMembers | `(UserId, IsActive)` |
+| Tasks | `(ProjectId, Status)` |
+| Tasks | `(AssignedToUserId, Status)` |
+| Tasks | `(DueDate, Status)` |
+| TaskComments | `(TaskId, CreatedAtUtc)` |
+
+Index definitions must be reviewed against actual query patterns before production deployment.
+
+---
+
+## 15. Data Integrity and Security Rules
+
+The following rules are mandatory:
+
+1. Every tenant database belongs to exactly one organization.
+2. A user belongs to exactly one organization.
+3. A user has exactly one assigned organization role at a time.
+4. Every organization role belongs to exactly one organization.
+5. Organizations can create custom roles using permitted platform permissions.
+6. Users cannot assign themselves elevated permissions.
+7. All authorization decisions are enforced by the backend.
+8. Subscription status and feature entitlements are evaluated separately from user permissions.
+9. Tenant database connections are resolved only on the server.
+10. Database credentials are stored in a secure secret manager.
+11. Tenant data must never be queried through another organization's database connection.
+12. Cross-module references must be validated through the owning module's application contract.
+13. All timestamps must be stored in UTC.
+14. Audit records must not contain credentials or secrets.
+15. Soft deletion should be used where historical or audit requirements make permanent deletion inappropriate.
+
+---
+
+## 16. Entity Framework Core Implementation Strategy
+
+Each module owns its own `DbContext`.
+
+### Control Plane
+
+```text
+ControlPlane/
+├── Identity/
+│   └── Infrastructure/
+│       └── IdentityDbContext.cs
+├── Authorization/
+│   └── Infrastructure/
+│       └── AuthorizationDbContext.cs
+├── Subscription/
+│   └── Infrastructure/
+│       └── SubscriptionDbContext.cs
+├── Entitlement/
+│   └── Infrastructure/
+│       └── EntitlementDbContext.cs
+├── TenantManagement/
+│   └── Infrastructure/
+│       └── TenantManagementDbContext.cs
+├── Support/
+│   └── Infrastructure/
+│       └── SupportDbContext.cs
+└── Audit/
+    └── Infrastructure/
+        └── AuditDbContext.cs
+```
+
+### Tenant Database
+
+```text
+Tenant/
+├── Projects/
+│   └── Infrastructure/
+│       └── ProjectDbContext.cs
+└── Tasks/
+    └── Infrastructure/
+        └── TaskDbContext.cs
+```
+
+### EF Core Rules
+
+- Each DbContext maps only its owning module's entities.
+- Each module owns its entity configurations.
+- Each module owns its migration history.
+- Schema names must match the module schema.
+- Avoid a single shared DbContext for all business modules.
+- Avoid unrestricted shared repositories.
+- Avoid exposing EF Core entities across module boundaries.
+- Cross-module calls must use application contracts.
+- Use architecture tests to detect forbidden dependencies.
+
+Separate DbContexts do not automatically provide independent transactions. When a business operation spans modules, transaction coordination must be designed explicitly.
+
+### Migration Strategy
+
+Control Plane migrations must be applied independently per module.
+
+Tenant database migrations must be applied through a controlled provisioning and upgrade process.
+
+A tenant database upgrade must:
+
+1. Identify the tenant database.
+2. Verify its current migration state.
+3. Apply pending migrations.
+4. Record the result.
+5. Support safe retry and recovery.
+
+Never allow arbitrary application startup code to apply destructive production migrations without a controlled deployment strategy.
+
+---
+
+## 17. Change Isolation and Future Scalability
+
+The following practices will help minimize the impact of future changes.
+
+| Change | Expected ownership |
+|---|---|
+| Add a new permission | Authorization |
+| Change default role permissions | Authorization |
+| Add a subscription plan | Subscription |
+| Add a new feature | Entitlement |
+| Change tenant provisioning | Tenant Management |
+| Add support-ticket functionality | Support |
+| Add project fields | Projects |
+| Add task workflow fields | Tasks |
+
+A module should not require changes to unrelated module tables for changes that are internal to its own responsibilities.
+
+However, changes to shared business contracts or cross-module business rules may require coordinated changes. The goal is to make these dependencies explicit and controlled, not to promise that modules will never need to evolve together.
+
+If a module eventually needs independent deployment or scaling, it can be extracted into a separate service and physical database.
+
+---
+
+## 18. Version 1 Scope and Future Considerations
+
+The following are intentionally not included in the initial database implementation:
+
+- Role inheritance and hierarchical roles.
+- Users belonging to multiple organizations.
+- Multiple simultaneous roles per user.
+- Separate physical database for every business module.
+- Cross-tenant reporting through direct tenant database joins.
+- Full event-sourced subscription and entitlement history.
+- Advanced support-agent identity and workforce management.
+- Complex feature-usage metering and billing.
+- Automatic data deletion on subscription downgrade.
+
+These capabilities can be introduced later without weakening the initial module ownership principles.
+
+---
+
+## 19. Acceptance Criteria
+
+The database design is considered implemented correctly when:
+
+- [ ] A single Control Plane database is created.
+- [ ] Each organization receives its own tenant database.
+- [ ] Tenant databases are provisioned automatically during organization registration.
+- [ ] Failed provisioning can be retried safely.
+- [ ] Database credentials are not stored in plaintext.
+- [ ] Each module has its own DbContext.
+- [ ] Each module owns its tables, schema, and migrations.
+- [ ] Cross-module access uses explicit contracts.
+- [ ] A user belongs to exactly one organization.
+- [ ] A user has exactly one assigned role at a time.
+- [ ] Organizations can manage their own custom roles.
+- [ ] Default roles and permissions are copied during provisioning.
+- [ ] Subscription, feature entitlement, and user authorization remain separate.
+- [ ] Tenant data is isolated at the database level.
+- [ ] Backend authorization is enforced for protected operations.
+- [ ] Database migrations can be applied and recovered safely.
+- [ ] Architecture tests prevent unauthorized module dependencies.
+
+---
+
+## 20. Final Architecture Decisions
+
+The following decisions form the WorkSphere Version 1 database baseline.
+
+| Area | Final decision |
+|---|---|
+| Database architecture | Database per tenant |
+| Platform database | Single Control Plane database |
+| Module architecture | Modular monolith |
+| Module separation | Logical schemas and separate DbContexts |
+| User organization relationship | One user belongs to one organization |
+| User role relationship | One role per user |
+| Role management | Organization-managed custom roles |
+| Default roles | WorkSphere-provided role templates |
+| Permission catalog | Centrally managed |
+| Subscription | Organization-level |
+| Feature entitlement | Separate from subscription and user permission |
+| Tenant provisioning | Automatic during organization registration |
+| Tenant credentials | Secure secret store |
+| Cross-module communication | Explicit application contracts |
+| Cross-module database access | Restricted |
+| Tenant operational data | Stored in organization-specific databases |
+| Migration ownership | Per module |
+| Future extraction | Separate service/database when justified |
+
+**Final principle:** Every module owns its data and business rules. Other modules interact with it through clearly defined contracts, not by depending on its internal tables or implementation details.
+
+This is the foundation for keeping WorkSphere maintainable as the application grows.
