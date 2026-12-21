@@ -40,19 +40,22 @@ This document defines expected system behavior independently of the physical dat
 
 ### 2.1 In Scope
 
-The subscription module shall support:
+The initial Subscription Module shall support:
 
-1. Platform-managed subscription plans.
-2. Multiple subscription tiers.
-3. Feature availability based on subscription plans.
-4. Organization-specific subscriptions.
-5. Subscription activation and expiration.
-6. Subscription upgrades and downgrades.
-7. Trial subscriptions.
-8. Organization-level feature overrides.
-9. Subscription status management.
-10. Feature entitlement evaluation.
-11. Subscription audit history.
+1. Platform-managed subscription plan creation and management.
+2. Multiple subscription plan categories.
+3. Plan pricing and billing-cycle configuration.
+4. Association of subscription plans with available features in coordination with the Entitlement Module.
+5. Organization-specific subscription assignment.
+6. Subscription activation, expiration, suspension, and cancellation.
+7. Subscription upgrades and downgrades.
+8. Trial subscription management.
+9. Subscription renewal information management.
+10. Subscription status management.
+11. Subscription history and audit tracking.
+12. Subscription-related administrative operations.
+13. Coordination with the Entitlement Module for feature entitlement initialization and recalculation.
+14. Subscription lifecycle integration with organization registration and provisioning workflows.
 
 ### 2.2 Out of Scope
 
@@ -336,6 +339,8 @@ The organization lifecycle and subscription lifecycle shall remain separate conc
 ## 8. Trial Management
 
 WorkSphere shall support trial subscriptions.
+
+A trial shall be represented through the organization's subscription record using the Trial status and applicable start and end dates. Trial-specific feature access shall be evaluated by the Entitlement Module.
 
 The system shall be able to:
 
