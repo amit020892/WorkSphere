@@ -729,6 +729,27 @@ Stores significant platform-wide and organization-level activities.
 
 `ActorType` identifies the category of actor responsible for an action.
 
+**Actor Identity Constraints**
+
+The database shall enforce the following actor identity rules through a CHECK constraint:
+
+1. `ActorType` must be one of:
+   - `OrganizationUser`
+   - `SupportAgent`
+   - `System`
+
+2. When `ActorType` is `OrganizationUser`, `ActorId` must not be NULL.
+
+3. When `ActorType` is `SupportAgent`, `ActorId` must not be NULL.
+
+4. When `ActorType` is `System`, `ActorId` may be NULL.
+
+The constraint shall be named:
+
+`CK_AuditLogs_ActorType_ActorId`
+
+The Audit Module shall additionally validate the existence and validity of non-system actor references through the appropriate application contracts. The database shall not introduce cross-module foreign keys for these references.
+
 Version 1 shall support:
 
 - `OrganizationUser` — an authenticated WorkSphere organization user.
