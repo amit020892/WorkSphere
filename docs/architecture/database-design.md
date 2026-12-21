@@ -1,675 +1,265 @@
-# WorkSphere — Database Design
+# WorkSphere — Database Design Updates
 
-**Document status:** Draft v1.0  
-**Database engine:** Microsoft SQL Server  
-**Database strategy:** Central Control Plane Database + Database per Organization
+**Document Version:** 1.1  
+**Status:** Draft  
+**Database Engine:** Microsoft SQL Server
 
-## 1. Purpose
+These changes extend the existing database design. They do not change the database-per-tenant architecture.
 
-This document defines the initial relational database design for WorkSphere.
+---
 
-It describes:
+## 1. Add Section 3.4.1 — RoleTemplatePermissions
 
-- Control Plane database tables.
-- Tenant database tables.
-- Primary and foreign key relationships.
-- Many-to-many relationships.
-- Unique constraints and indexes.
-- Data isolation rules.
-- Database provisioning considerations.
+Insert this section immediately after `3.4 RoleTemplates` and before `3.5 OrganizationRoles`.
 
-## 2. Database architecture
+### 3.4.1 RoleTemplatePermissions
 
-### 2.1 Control Plane Database
-
-One central database stores platform-wide information:
-
-- Organizations and users.
-- Authentication and membership.
-- Organization roles and permissions.
-- Subscription plans and features.
-- Organization subscriptions and entitlements.
-- Tenant database registry.
-- Support plans and support tickets.
-
-### 2.2 Tenant Database
-
-Each organization receives a dedicated database containing its operational data.
-
-For example:
-
-- `WorkSphere_Tenant_ABC`
-- `WorkSphere_Tenant_XYZ`
-
-The same tenant database schema is deployed to each organization.
-
-## 3. Control Plane Database
-
-### 3.1 Organizations
-
-Stores registered organizations.
+Stores the default permissions assigned to each WorkSphere role template.
 
 | Column | SQL Server type | Constraints |
 |---|---|---|
-| OrganizationId | UNIQUEIDENTIFIER | PK |
-| OrganizationName | NVARCHAR(150) | NOT NULL |
-| OrganizationCode | NVARCHAR(50) | NOT NULL, UNIQUE |
-| Email | NVARCHAR(256) | NOT NULL |
-| Status | NVARCHAR(30) | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-Suggested statuses:
-
-`Pending`, `Provisioning`, `Active`, `Failed`, `Suspended`, `Deprovisioning`, `Deprovisioned`.
-
-### 3.2 Users
-
-Stores central user identity and organization membership.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| UserId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| RoleId | UNIQUEIDENTIFIER | FK (composite) |
-| Email | NVARCHAR(256) | NOT NULL |
-| NormalizedEmail | NVARCHAR(256) | NOT NULL, UNIQUE |
-| PasswordHash | NVARCHAR(MAX) | NULL |
-| FirstName | NVARCHAR(100) | NOT NULL |
-| LastName | NVARCHAR(100) | NOT NULL |
-| IsActive | BIT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-Important design rules:
-
-- Each user belongs to one organization.
-- Each user has one assigned role.
-- `OrganizationId` and `RoleId` must refer to a role belonging to that same organization.
-- A user cannot be assigned a role belonging to another organization.
-- Email is globally unique in this initial design.
-
-If an external identity provider is selected, authentication credentials may be stored there rather than in this table. The user record will retain the external identity reference.
-
-### 3.3 TenantDatabases
-
-Stores the mapping between organizations and their tenant databases.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| TenantDatabaseId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK, UNIQUE |
-| ServerName | NVARCHAR(256) | NOT NULL |
-| DatabaseName | NVARCHAR(128) | NOT NULL |
-| SecretReference | NVARCHAR(500) | NOT NULL |
-| Status | NVARCHAR(30) | NOT NULL |
-| SchemaVersion | NVARCHAR(30) | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-`SecretReference` identifies the secret in a secure secret store. Do not store plaintext database passwords here.
-
-The unique constraint on OrganizationId ensures one active tenant database registration per organization in this initial model.
-
-### 3.4 RoleTemplates
-
-Stores default role templates provided by WorkSphere.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| RoleTemplateId | UNIQUEIDENTIFIER | PK |
-| Name | NVARCHAR(100) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| IsActive | BIT | NOT NULL |
-| Version | INT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-
-Examples:
-
-- Admin
-- ProjectManager
-- Developer
-
-These are platform templates, not organization-specific role assignments.
-
-### 3.5 OrganizationRoles
-
-Stores the actual roles available within each organization.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| RoleId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| RoleTemplateId | UNIQUEIDENTIFIER | NULL, FK |
-| Name | NVARCHAR(100) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| IsSystemRole | BIT | NOT NULL |
-| IsActive | BIT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-Important rules:
-
-- Each role belongs to one organization.
-- Organization administrators can create custom roles.
-- Default role templates can be copied into an organization's role collection.
-- Custom role names should be unique within an organization.
-- Reserved system roles should have protected permissions and deletion rules.
-
-A role created from a template is an organization-specific role record. Changes to a template should not silently overwrite existing organization roles.
-
-### 3.6 Permissions
-
-Stores the platform-wide permission catalog.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| PermissionId | UNIQUEIDENTIFIER | PK |
-| PermissionCode | NVARCHAR(150) | NOT NULL, UNIQUE |
-| Name | NVARCHAR(150) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| ModuleName | NVARCHAR(100) | NOT NULL |
-| IsActive | BIT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-
-Examples:
-
-- `Project.View`
-- `Project.Create`
-- `Project.Update`
-- `Project.Delete`
-- `Task.Create`
-- `Task.Assign`
-- `Task.UpdateStatus`
-- `User.Invite`
-- `User.ManageRoles`
-- `Report.View`
-- `Analytics.View`
-
-The platform owns the permission definitions. Organizations select from the available catalog; they do not invent arbitrary permission codes.
-
-### 3.7 OrganizationRolePermissions
-
-Many-to-many bridge between organization roles and permissions.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| RoleId | UNIQUEIDENTIFIER | PK, FK |
+| RoleTemplateId | UNIQUEIDENTIFIER | PK, FK |
 | PermissionId | UNIQUEIDENTIFIER | PK, FK |
 | CreatedAt | DATETIME2 | NOT NULL |
 
-Primary key:
+**Primary key:**
 
-`(RoleId, PermissionId)`
+`(RoleTemplateId, PermissionId)`
 
-A permission can be assigned to many roles, and a role can contain many permissions.
+**Relationships:**
 
-### 3.8 SubscriptionPlans
+- One role template can contain multiple permissions.
+- One permission can belong to multiple role templates.
+- Both references point to centrally managed Control Plane records.
 
-Stores subscription plans offered by WorkSphere.
+This table defines the default permission set for each WorkSphere role template.
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| SubscriptionPlanId | UNIQUEIDENTIFIER | PK |
-| Name | NVARCHAR(100) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| Price | DECIMAL(18,2) | NOT NULL |
-| BillingCycle | NVARCHAR(30) | NOT NULL |
-| IsActive | BIT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
+During organization provisioning, the application shall:
 
-Example plans:
+1. Read the selected role template.
+2. Read its associated permissions from RoleTemplatePermissions.
+3. Create an organization-specific role.
+4. Copy the template's permissions into OrganizationRolePermissions.
+5. Preserve the organization-specific role independently of future template changes.
 
-- Basic
-- Professional
-- Enterprise
+The platform must not assign all permissions to every default role.
 
-### 3.9 FeatureCatalog
+---
 
-Stores all features available in WorkSphere.
+## 2. Update Section 3.2 — Users
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| FeatureId | UNIQUEIDENTIFIER | PK |
-| FeatureCode | NVARCHAR(100) | NOT NULL, UNIQUE |
-| Name | NVARCHAR(150) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| ModuleName | NVARCHAR(100) | NOT NULL |
-| IsActive | BIT | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
+Add the following constraint to the Users table:
 
-Examples:
+| Column combination | Constraint |
+|---|---|
+| OrganizationId, UserId | UNIQUE |
 
-- ProjectManagement
-- TaskManagement
-- Reports
-- AdvancedAnalytics
-- CustomWorkflows
-- AuditLogs
+The existing `UserId` primary key remains unchanged.
 
-Features represent product capabilities, while permissions represent actions users can perform.
+This additional unique key allows other Control Plane tables to reference a user while also enforcing organization consistency.
 
-### 3.10 PlanFeatures
+The existing composite foreign key:
 
-Many-to-many bridge between subscription plans and features.
+`(OrganizationId, RoleId) REFERENCES OrganizationRoles(OrganizationId, RoleId)`
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| SubscriptionPlanId | UNIQUEIDENTIFIER | PK, FK |
-| FeatureId | UNIQUEIDENTIFIER | PK, FK |
-| CreatedAt | DATETIME2 | NOT NULL |
+must remain in place.
 
-Primary key:
+---
 
-`(SubscriptionPlanId, FeatureId)`
+## 3. Update Section 3.15 — SupportTickets
 
-A plan can include multiple features, and a feature can be included in multiple plans.
+The existing design has separate organization and creator references. This does not guarantee that the creator belongs to the ticket's organization.
 
-### 3.11 OrganizationSubscriptions
+Replace the existing creator foreign key with a composite foreign key.
 
-Stores the subscription history of each organization.
+| Column combination | Constraint |
+|---|---|
+| OrganizationId, CreatedByUserId | Composite FK to Users(OrganizationId, UserId) |
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| OrganizationSubscriptionId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| SubscriptionPlanId | UNIQUEIDENTIFIER | FK |
-| Status | NVARCHAR(30) | NOT NULL |
-| StartDate | DATETIME2 | NOT NULL |
-| EndDate | DATETIME2 | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
+The ordinary `OrganizationId` foreign key to Organizations remains.
 
-Suggested statuses:
+The resulting rules are:
 
-`Pending`, `Trial`, `Active`, `PastDue`, `Cancelled`, `Expired`.
+- Every support ticket belongs to one organization.
+- Every customer-created support ticket has a creator.
+- The creator must belong to the same organization.
+- A user from another organization cannot be recorded as the ticket creator.
 
-Only one subscription should be effective for an organization at a given time, according to the subscription lifecycle rules.
+For the initial release, customer-created tickets must satisfy this rule. If platform support agents later need to create tickets on behalf of customers, that workflow should be modeled explicitly rather than weakening this constraint.
 
-Previous subscriptions must remain available for historical reporting.
+---
 
-### 3.12 OrganizationFeatureOverrides
+## 4. Update Section 3.11 — OrganizationSubscriptions
 
-Stores organization-specific feature overrides.
+Add the following column:
 
 | Column | SQL Server type | Constraints |
 |---|---|---|
-| OrganizationFeatureOverrideId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| FeatureId | UNIQUEIDENTIFIER | FK |
-| IsEnabled | BIT | NOT NULL |
-| Reason | NVARCHAR(500) | NULL |
-| ValidFrom | DATETIME2 | NOT NULL |
-| ValidUntil | DATETIME2 | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
+| IsCurrent | BIT | NOT NULL, DEFAULT 0 |
 
-Unique business key for the initial model:
+`IsCurrent` identifies the subscription record currently effective for an organization.
 
-`(OrganizationId, FeatureId)`
+Add a filtered unique index:
 
-This supports:
+```sql
+CREATE UNIQUE INDEX UX_OrganizationSubscriptions_Organization_Current
+ON dbo.OrganizationSubscriptions (OrganizationId)
+WHERE IsCurrent = 1;
+```
 
-- Additional purchased features.
-- Trial features.
-- Contract-specific features.
-- Administrative feature restrictions.
+This guarantees that an organization cannot have more than one current subscription record.
 
-An explicit disable override must be respected even when the subscription plan includes the feature.
+Historical subscription records remain in the table with `IsCurrent = 0`.
 
-A later version may introduce an entitlement ledger to support multiple overlapping grants, trials, and add-ons with independent expiration dates.
+The application must update the previous and new subscription records in a single database transaction when a subscription changes.
 
-### 3.13 SupportPlans
+The subscription lifecycle service is responsible for ensuring that an organization has the appropriate current subscription before activation.
 
-Stores the support packages offered by WorkSphere.
+---
 
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| SupportPlanId | UNIQUEIDENTIFIER | PK |
-| Name | NVARCHAR(100) | NOT NULL |
-| Description | NVARCHAR(500) | NULL |
-| ResponseTargetMinutes | INT | NOT NULL |
-| ResolutionTargetMinutes | INT | NULL |
-| IsActive | BIT | NOT NULL |
+## 5. Update Section 5.1 — Control Plane ER Diagram
 
-### 3.14 OrganizationSupportPlans
-
-Stores support-plan assignments and history.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| OrganizationSupportPlanId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| SupportPlanId | UNIQUEIDENTIFIER | FK |
-| Status | NVARCHAR(30) | NOT NULL |
-| StartDate | DATETIME2 | NOT NULL |
-| EndDate | DATETIME2 | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-
-### 3.15 SupportTickets
-
-Stores customer support requests centrally.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| SupportTicketId | UNIQUEIDENTIFIER | PK |
-| OrganizationId | UNIQUEIDENTIFIER | FK |
-| CreatedByUserId | UNIQUEIDENTIFIER | FK |
-| Subject | NVARCHAR(200) | NOT NULL |
-| Description | NVARCHAR(MAX) | NOT NULL |
-| Priority | NVARCHAR(30) | NOT NULL |
-| Status | NVARCHAR(30) | NOT NULL |
-| AssignedSupportAgentId | UNIQUEIDENTIFIER | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-| ResolvedAt | DATETIME2 | NULL |
-
-### 3.16 SupportTicketUpdates
-
-Stores support ticket conversations and status changes.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| SupportTicketUpdateId | UNIQUEIDENTIFIER | PK |
-| SupportTicketId | UNIQUEIDENTIFIER | FK |
-| AuthorType | NVARCHAR(30) | NOT NULL |
-| AuthorId | UNIQUEIDENTIFIER | NULL |
-| Message | NVARCHAR(MAX) | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-
-Internal support notes must be distinguishable from messages visible to customers.
-
-## 4. Tenant Database
-
-Each organization has its own copy of the tenant database schema.
-
-### 4.1 Projects
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| ProjectId | UNIQUEIDENTIFIER | PK |
-| Name | NVARCHAR(150) | NOT NULL |
-| Description | NVARCHAR(1000) | NULL |
-| CreatedByUserId | UNIQUEIDENTIFIER | NOT NULL |
-| Status | NVARCHAR(30) | NOT NULL |
-| StartDate | DATE | NULL |
-| EndDate | DATE | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-`CreatedByUserId` references a central user identity logically. There is no ordinary SQL foreign key across the Control Plane and tenant databases.
-
-The API must validate the user's organization membership before creating or modifying projects.
-
-### 4.2 ProjectMembers
-
-Stores project-to-user assignments.
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| ProjectId | UNIQUEIDENTIFIER | PK, FK |
-| UserId | UNIQUEIDENTIFIER | PK |
-| AddedAt | DATETIME2 | NOT NULL |
-
-A project can have multiple users, and a user can participate in multiple projects.
-
-The composite primary key prevents duplicate membership records.
-
-### 4.3 Tasks
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| TaskId | UNIQUEIDENTIFIER | PK |
-| ProjectId | UNIQUEIDENTIFIER | FK |
-| Title | NVARCHAR(200) | NOT NULL |
-| Description | NVARCHAR(MAX) | NULL |
-| AssignedToUserId | UNIQUEIDENTIFIER | NULL |
-| CreatedByUserId | UNIQUEIDENTIFIER | NOT NULL |
-| Status | NVARCHAR(30) | NOT NULL |
-| Priority | NVARCHAR(30) | NOT NULL |
-| DueDate | DATETIME2 | NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-Suggested task statuses:
-
-`ToDo`, `InProgress`, `InReview`, `Completed`, `Blocked`.
-
-Suggested priorities:
-
-`Low`, `Medium`, `High`, `Critical`.
-
-A task's assigned user must be a member of its project. This rule must be enforced by application validation and, where practical, tenant-database constraints.
-
-### 4.4 TaskComments
-
-| Column | SQL Server type | Constraints |
-|---|---|---|
-| TaskCommentId | UNIQUEIDENTIFIER | PK |
-| TaskId | UNIQUEIDENTIFIER | FK |
-| UserId | UNIQUEIDENTIFIER | NOT NULL |
-| Comment | NVARCHAR(MAX) | NOT NULL |
-| CreatedAt | DATETIME2 | NOT NULL |
-| UpdatedAt | DATETIME2 | NULL |
-
-## 5. Entity relationship diagrams
-
-### 5.1 Control Plane ER diagram
+Add the following relationships to the existing Control Plane Mermaid ER diagram:
 
 ```mermaid
 erDiagram
-    Organizations ||--o{ Users : employs
-    Organizations ||--|| TenantDatabases : owns
-    Organizations ||--o{ OrganizationRoles : defines
-    Organizations ||--o{ OrganizationSubscriptions : subscribes
-    Organizations ||--o{ OrganizationFeatureOverrides : overrides
-    Organizations ||--o{ OrganizationSupportPlans : receives
-    Organizations ||--o{ SupportTickets : raises
+    RoleTemplates ||--o{ RoleTemplatePermissions : defines
+    Permissions ||--o{ RoleTemplatePermissions : included_in
 
-    OrganizationRoles ||--o{ Users : assigned_to
+    Organizations ||--o{ Users : employs
+    Organizations ||--o{ SupportTickets : raises
+    Users ||--o{ SupportTickets : creates
+
+    Organizations ||--o{ OrganizationRoles : defines
     RoleTemplates o|--o{ OrganizationRoles : copied_from
+
     OrganizationRoles ||--o{ OrganizationRolePermissions : grants
     Permissions ||--o{ OrganizationRolePermissions : included_in
-
-    SubscriptionPlans ||--o{ PlanFeatures : includes
-    FeatureCatalog ||--o{ PlanFeatures : available_in
-
-    SubscriptionPlans ||--o{ OrganizationSubscriptions : selected_for
-    FeatureCatalog ||--o{ OrganizationFeatureOverrides : overridden_for
-
-    SupportPlans ||--o{ OrganizationSupportPlans : assigned_to
-    Users ||--o{ SupportTickets : creates
-    SupportTickets ||--o{ SupportTicketUpdates : contains
 ```
 
-### 5.2 Tenant Database ER diagram
+Keep the other existing relationships in the diagram.
 
-```mermaid
-erDiagram
-    Projects ||--o{ ProjectMembers : has
-    Projects ||--o{ Tasks : contains
-    Tasks ||--o{ TaskComments : contains
+Note: The support-ticket creator relationship is enforced using a composite foreign key, not merely a UserId relationship.
 
-    Projects {
-        uniqueidentifier ProjectId PK
-        nvarchar Name
-        uniqueidentifier CreatedByUserId
-        nvarchar Status
-    }
+---
 
-    ProjectMembers {
-        uniqueidentifier ProjectId PK,FK
-        uniqueidentifier UserId PK
-    }
+## 6. Update Section 6 — Relationship Summary
 
-    Tasks {
-        uniqueidentifier TaskId PK
-        uniqueidentifier ProjectId FK
-        uniqueidentifier AssignedToUserId
-        nvarchar Status
-        nvarchar Priority
-    }
-
-    TaskComments {
-        uniqueidentifier TaskCommentId PK
-        uniqueidentifier TaskId FK
-        uniqueidentifier UserId
-    }
-```
-
-## 6. Relationship summary
+Add these relationships:
 
 | Relationship | Cardinality | Bridge / implementation |
 |---|---|---|
-| Organization → Users | One-to-many | Users.OrganizationId |
-| Organization → TenantDatabase | One-to-one | TenantDatabases.OrganizationId UNIQUE |
-| Organization → OrganizationRoles | One-to-many | OrganizationRoles.OrganizationId |
-| User → OrganizationRole | Many-to-one | Users.RoleId |
+| RoleTemplate → Permission | Many-to-many | RoleTemplatePermissions |
 | OrganizationRole → Permission | Many-to-many | OrganizationRolePermissions |
-| SubscriptionPlan → Feature | Many-to-many | PlanFeatures |
-| Organization → Subscription | One-to-many over time | OrganizationSubscriptions |
-| Organization → Feature override | One-to-many | OrganizationFeatureOverrides |
-| Organization → SupportPlan | One-to-many over time | OrganizationSupportPlans |
-| Organization → SupportTicket | One-to-many | SupportTickets |
-| Project → User | Many-to-many | ProjectMembers |
-| Project → Task | One-to-many | Tasks |
-| Task → Comment | One-to-many | TaskComments |
+| Organization → Current Subscription | One-to-zero-or-one | Filtered unique index on IsCurrent |
+| Organization → Subscription History | One-to-many | OrganizationSubscriptions |
 
-## 7. Important database constraints
+---
 
-The following constraints must be implemented.
+## 7. Update Section 7 — Important Database Constraints
 
-### 7.1 User and role organization consistency
+Add these subsections.
 
-The Users table must contain a composite foreign key:
+### 7.6 Role template permission uniqueness
 
-`(OrganizationId, RoleId)` references `OrganizationRoles(OrganizationId, RoleId)`.
+The primary key of RoleTemplatePermissions is:
 
-To support this, OrganizationRoles needs a unique constraint on `(OrganizationId, RoleId)` even though RoleId is already its primary key.
+`(RoleTemplateId, PermissionId)`
 
-This prevents a user from receiving another organization's role.
+This prevents duplicate permission assignments to the same template.
 
-### 7.2 Role permission uniqueness
+### 7.7 Support ticket creator organization consistency
 
-The primary key of OrganizationRolePermissions is:
+Users must have a unique candidate key:
 
-`(RoleId, PermissionId)`.
+`UNIQUE (OrganizationId, UserId)`
 
-This prevents duplicate permission assignments.
+SupportTickets must have a composite foreign key:
 
-### 7.3 Organization feature uniqueness
+`(OrganizationId, CreatedByUserId) REFERENCES Users(OrganizationId, UserId)`
 
-The initial OrganizationFeatureOverrides design uses:
+This prevents a ticket from referencing a creator from another organization.
 
-`UNIQUE (OrganizationId, FeatureId)`.
+### 7.8 Current subscription uniqueness
 
-This allows one current override per feature per organization. If full entitlement history is required, introduce a separate entitlement history or grant table rather than overwriting historical records.
+OrganizationSubscriptions must have a filtered unique index:
 
-### 7.4 Tenant database uniqueness
+`UNIQUE (OrganizationId) WHERE IsCurrent = 1`
 
-`TenantDatabases.OrganizationId` must be unique.
+This guarantees no more than one current subscription per organization.
 
-The application must not provision two active tenant database registrations for the same organization.
+### 7.9 Role template permission integrity
 
-### 7.5 Project membership uniqueness
+Every RoleTemplatePermissions record must reference an existing role template and an existing platform permission.
 
-`ProjectMembers` uses a composite primary key:
+Every OrganizationRolePermissions record must reference an existing organization role and an existing platform permission.
 
-`(ProjectId, UserId)`.
+---
 
-This prevents duplicate project memberships.
+## 8. Update Section 8 — Recommended Indexes
 
-## 8. Recommended indexes
+Add the following index definitions:
 
 | Table | Index | Purpose |
 |---|---|---|
-| Users | UNIQUE (NormalizedEmail) | Login lookup and uniqueness |
-| Users | (OrganizationId, RoleId) | Membership and role lookup |
-| OrganizationRoles | UNIQUE (OrganizationId, Name) | Prevent duplicate role names |
-| OrganizationRolePermissions | PK (RoleId, PermissionId) | Permission lookup |
-| TenantDatabases | UNIQUE (OrganizationId) | Tenant resolution |
-| PlanFeatures | PK (SubscriptionPlanId, FeatureId) | Plan feature lookup |
-| OrganizationSubscriptions | (OrganizationId, Status, StartDate) | Subscription lookup |
-| OrganizationFeatureOverrides | UNIQUE (OrganizationId, FeatureId) | Entitlement lookup |
-| SupportTickets | (OrganizationId, Status, CreatedAt) | Support dashboards |
-| ProjectMembers | PK (ProjectId, UserId) | Project membership lookup |
-| Tasks | (ProjectId, Status) | Task filtering |
-| Tasks | (AssignedToUserId, Status) | Assigned task lookup |
-| TaskComments | (TaskId, CreatedAt) | Task discussion retrieval |
+| Users | UNIQUE (OrganizationId, UserId) | Composite references and organization consistency |
+| RoleTemplatePermissions | PK (RoleTemplateId, PermissionId) | Template permission lookup |
+| OrganizationSubscriptions | UNIQUE filtered (OrganizationId) WHERE IsCurrent = 1 | Enforce one current subscription |
+| SupportTickets | (OrganizationId, CreatedByUserId) | Organization and creator lookup |
 
-Additional indexes should be introduced based on query plans and actual workload.
+Retain the existing indexes.
 
-## 9. Data integrity and security rules
+---
 
-1. Every user belongs to exactly one organization.
-2. Every user has exactly one assigned organization role.
-3. An organization cannot assign another organization's role.
-4. A role can only reference permissions from the platform permission catalog.
-5. Tenant business data is stored only in its organization's database.
-6. Cross-tenant database selection is performed only by trusted backend logic.
-7. User IDs in tenant databases must be validated against the authenticated user's organization.
-8. A task assignment must refer to an eligible member of the project.
-9. Feature entitlements must be checked before feature-protected operations.
-10. Subscription changes must not automatically delete customer business data.
-11. Support records must distinguish customer-visible communication from internal support notes.
-12. Destructive operations must be audited and protected by appropriate authorization.
+## 9. Update Section 10 — Database Provisioning
 
-## 10. Database provisioning and migration strategy
+Replace step 3 of the existing provisioning process with:
 
-### Provisioning
+**3. Create default organization roles and copy their permissions.**
 
-For a new organization:
+The provisioning workflow shall:
 
-1. Create the organization record in the Control Plane.
-2. Create its initial subscription and feature entitlements.
-3. Create its default organization roles and role permissions.
-4. Create a tenant database using a trusted provisioning service.
-5. Apply the current tenant database migration set.
-6. Register its tenant database metadata and secret reference.
-7. Create the first user and assign the Admin role.
-8. Activate the organization after all required steps succeed.
+1. Read active WorkSphere role templates.
+2. Read each template's permissions from RoleTemplatePermissions.
+3. Create the corresponding OrganizationRoles records.
+4. Copy the mapped permissions into OrganizationRolePermissions.
+5. Record the source RoleTemplateId on each copied organization role.
+6. Complete all role and permission creation within a controlled provisioning operation.
 
-The workflow must be retryable and idempotent.
+If a required template or permission mapping is missing, provisioning must fail safely and record the error.
 
-### Schema migrations
+---
 
-Tenant databases share one schema version.
+## 10. Update Section 12 — Database Design Acceptance Criteria
 
-A tenant migration service should:
+Add these acceptance criteria:
 
-- Track the schema version of each tenant.
-- Apply migrations in a controlled order.
-- Log migration failures.
-- Support retries.
-- Prevent an incompatible application version from using an outdated tenant schema.
-- Allow controlled rollout and recovery.
+- Default role templates have explicit permission mappings.
+- Organization provisioning copies template permissions correctly.
+- Organization-specific role permissions can be changed independently.
+- Support ticket creators must belong to the ticket's organization.
+- An organization cannot have more than one current subscription.
+- Historical subscription records are retained.
+- Database constraints enforce these organization-consistency rules.
 
-## 11. Design limitations and future improvements
+---
 
-The following areas require further design before production:
+## 11. Implementation Notes
 
-- External identity provider integration.
-- Refresh token and session management.
-- Invitation acceptance and expiration.
-- Role deletion and permission change auditing.
-- Subscription billing and payment integration.
-- Add-on and trial entitlement history.
-- Support SLA calendars, holidays, and escalation.
-- Database backup and tenant restoration.
-- Tenant database sharding and regional placement.
-- Audit logging and retention policies.
-- Project membership validation for task assignments.
-- Concurrent role and subscription changes.
+These updates must be implemented through version-controlled SQL Server migrations.
 
-## 12. Database design acceptance criteria
+Do not modify production database structures manually.
 
-The database design is acceptable when:
+Recommended migration order:
 
-- Every organization has its own tenant database registration.
-- A user cannot belong to multiple organizations.
-- A user cannot have multiple roles simultaneously.
-- Organization roles can be customized independently.
-- Role permissions use the shared platform permission catalog.
-- Subscription plans can include multiple features.
-- Organizations can have additional feature overrides.
-- Support plans can be assigned independently of subscriptions.
-- Tenant business records remain isolated.
-- Database constraints enforce the important relationship rules.
+1. Add the Users composite unique key.
+2. Add RoleTemplatePermissions.
+3. Add the composite SupportTickets foreign key.
+4. Add OrganizationSubscriptions.IsCurrent.
+5. Add the filtered unique index.
+6. Seed the default role-template permission mappings.
+7. Add or update database integration tests.
+
+Before adding constraints, validate existing records for duplicates and invalid organization references.
+
+**Document Status:** Draft — pending implementation review and ER diagram validation.
