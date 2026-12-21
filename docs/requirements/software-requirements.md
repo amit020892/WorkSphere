@@ -1,339 +1,533 @@
-# WorkSphere – Software Requirements Specification (SRS)
+# WorkSphere — Software Requirements Specification (SRS)
 
-**Project Name:** WorkSphere  
-**Document Version:** 1.0  
+**Document Version:** 2.0  
 **Status:** Draft  
+**Project:** WorkSphere  
 **Document Type:** Software Requirements Specification
 
 ---
 
-## 1. Project Overview
+## 1. Introduction
 
-WorkSphere is a multi-tenant project and task management SaaS application designed to help organizations manage projects, teams, tasks, and employee responsibilities from a centralized platform.
+### 1.1 Purpose
 
-The application allows multiple organizations to register and independently manage their business activities while sharing the same application infrastructure.
+This document defines the functional and non-functional requirements for WorkSphere, a multi-tenant project and task management SaaS application.
 
-Each organization has its own users, projects, tasks, and access permissions. Data belonging to one organization must remain isolated from all other organizations.
+It establishes the expected system behavior, user capabilities, security requirements, subscription rules, tenant isolation, and technical constraints. It will serve as a reference for development, testing, architecture decisions, and future enhancements.
 
-WorkSphere will provide a web-based user interface and a secure REST API.
+### 1.2 Product Scope
 
-### 1.1 Technology Stack
+WorkSphere enables organizations to manage projects, team members, tasks, and collaboration through a centralized SaaS platform.
 
-| Layer | Technology |
+The platform will support:
+
+- Organization registration and onboarding.
+- User authentication and authorization.
+- Organization-specific roles and permissions.
+- Project and task management.
+- Subscription plans and feature entitlements.
+- Centralized customer support and support plans.
+- Strict tenant data isolation.
+- Automated tenant database provisioning.
+
+### 1.3 Intended Audience
+
+- Software developers
+- Solution architects
+- Quality assurance engineers
+- Product owners
+- Technical interviewers and reviewers
+
+### 1.4 Definitions
+
+| Term | Description |
 |---|---|
-| Frontend | Angular |
-| Backend | ASP.NET Core Web API |
-| Programming Language | C# and TypeScript |
-| ORM | Entity Framework Core |
-| Database | Microsoft SQL Server |
-| Authentication | JWT-based authentication |
-| Cloud Platform | Microsoft Azure |
-| Source Control | Git and GitHub |
-| CI/CD | Azure DevOps |
+| Tenant | An organization using WorkSphere |
+| Control Plane | Central database managing platform-wide information |
+| Tenant Database | Database containing one organization's operational data |
+| RBAC | Role-Based Access Control |
+| Permission | An individual action a user may perform |
+| Role | A named collection of permissions |
+| Feature Entitlement | Determines whether an organization can use a product feature |
+| Provisioning | Process of creating and configuring an organization's tenant environment |
+| Subscription | Commercial plan assigned to an organization |
 
 ---
 
-## 2. Business Problem
+## 2. Overall Description
 
-Organizations often use spreadsheets, emails, and disconnected tools to manage projects and employee tasks.
+### 2.1 Product Perspective
 
-These approaches can lead to:
+WorkSphere will use a multi-tenant architecture with a separate SQL Server database for each organization.
 
-- Difficulty tracking project progress.
-- Lack of visibility into employee responsibilities.
-- Unclear task ownership.
-- Communication gaps between managers and developers.
-- Difficulty managing multiple projects.
-- Inconsistent reporting and project tracking.
+The platform will consist of:
 
-WorkSphere aims to solve these problems by providing a centralized platform where organizations can manage their projects, teams, and tasks efficiently.
+1. Angular frontend.
+2. ASP.NET Core Web API.
+3. Central Control Plane database.
+4. Organization-specific Tenant Databases.
+5. Background provisioning and processing services.
+6. Azure infrastructure and managed secrets.
 
----
+### 2.2 User and Organization Model
 
-## 3. User Roles
+The following business rules apply:
 
-The system will support the following user roles.
+- One organization can have multiple users.
+- One user can belong to exactly one organization.
+- A user can have exactly one assigned role at a time.
+- An organization can define multiple custom roles.
+- Each role can contain multiple permissions.
+- A permission can be assigned to multiple roles.
+- WorkSphere provides default role templates.
+- Default templates are copied into organization-specific roles during organization provisioning.
+- Organizations can customize their own roles without changing the platform's global templates.
 
-### 3.1 Organization Administrator
+### 2.3 User Categories
 
-The Organization Administrator manages the organization's workspace.
+The system will support these user categories:
 
-Responsibilities:
+**Platform Administrator**
+- Manages platform-level configuration.
+- Manages subscription plans and feature catalog.
+- Oversees organization provisioning.
+- Manages platform support operations.
 
-- Manage organization details.
-- Invite employees.
-- Manage employee roles.
-- View all projects within the organization.
-- Manage organization-level settings.
+**Organization Administrator**
+- Manages organization users.
+- Creates and manages organization roles.
+- Assigns roles to users.
+- Manages projects and organization settings.
+- Views subscription and feature information.
 
-### 3.2 Project Manager
+**Organization Members**
+- Access projects and tasks according to their assigned role.
+- Perform only the actions permitted by their role.
 
-The Project Manager manages projects and coordinates team activities.
-
-Responsibilities:
-
-- Create and update projects.
-- Assign employees to projects.
-- Create and assign tasks.
-- Monitor task progress.
-- View project-related reports.
-
-### 3.3 Developer / Team Member
-
-Developers and team members work on assigned tasks.
-
-Responsibilities:
-
-- View assigned tasks.
-- Update task status.
-- Add comments to tasks.
-- View project details they are authorized to access.
+**Support Personnel**
+- Access support operations according to their platform support permissions.
+- Manage support tickets and service-level commitments.
 
 ---
 
-## 4. Functional Requirements
+## 3. Functional Requirements
 
-Functional requirements describe what the system must do.
+### 3.1 Organization Registration and Provisioning
 
-### FR-01: Organization Registration
+**FR-ORG-001:** The system shall allow a new organization to register.
 
-- The system shall allow a new organization to register.
-- The system shall collect organization name and administrator details.
-- The system shall create an organization workspace after successful registration.
-- The registering user shall become the initial Organization Administrator.
+**FR-ORG-002:** The system shall create an organization record in the Control Plane database.
 
-### FR-02: User Authentication
+**FR-ORG-003:** A newly registered organization shall initially have a `Provisioning` status.
 
-- The system shall allow registered users to log in.
-- The system shall validate user credentials.
-- The system shall issue an authentication token after successful login.
-- The system shall allow users to log out.
-- The system shall reject unauthenticated requests to protected resources.
+**FR-ORG-004:** The system shall automatically provision a separate tenant database for the organization.
 
-### FR-03: Employee Management
+**FR-ORG-005:** The system shall apply the required database schema and migrations to the newly created tenant database.
 
-- Organization Administrators shall be able to invite employees.
-- The system shall associate invited employees with the correct organization.
-- Organization Administrators shall be able to view organization members.
-- Authorized administrators shall be able to update employee roles.
-- Users shall not be able to access another organization's employee information.
+**FR-ORG-006:** The system shall create organization-specific default roles by copying the WorkSphere role templates.
 
-### FR-04: Project Management
+**FR-ORG-007:** The system shall assign default permissions to the copied roles based on the role-template permission mappings.
 
-- Authorized users shall be able to create projects.
-- A project shall contain a name, description, start date, and end date.
-- Each project shall belong to exactly one organization.
-- Project Managers shall be able to update project details.
-- Authorized users shall be able to view projects belonging to their organization.
-- The system shall validate that the project end date is not earlier than its start date.
+**FR-ORG-008:** The system shall create the initial organization administrator account.
 
-### FR-05: Task Management
+**FR-ORG-009:** The system shall assign the initial administrator the organization's Admin role.
 
-- Authorized users shall be able to create tasks under a project.
-- Each task shall belong to a project.
-- Tasks shall contain a title, description, due date, priority, and status.
-- Project Managers shall be able to assign tasks to team members.
-- Team members shall be able to view their assigned tasks.
-- Authorized users shall be able to update task status.
-- The system shall maintain task creation and modification timestamps.
+**FR-ORG-010:** The system shall register tenant database metadata in the Control Plane.
 
-### FR-06: Task Status Management
+**FR-ORG-011:** The system shall activate the organization only after all mandatory provisioning operations have completed successfully.
 
-The system shall support the following task statuses:
+**FR-ORG-012:** Provisioning shall be retryable and idempotent. Repeated execution shall not create duplicate organizations, roles, users, or tenant databases.
 
-- To Do
-- In Progress
-- In Review
-- Completed
-- Blocked
+**FR-ORG-013:** The system shall record provisioning status, errors, and execution history.
 
-Authorized users shall be able to update task status according to their permissions.
+**FR-ORG-014:** The system shall support recovery or administrative intervention when provisioning fails.
 
-### FR-07: Task Comments
+### 3.2 Authentication
 
-- Authorized project members shall be able to add comments to tasks.
-- The system shall record the comment author and creation date.
-- Users shall only access comments belonging to tasks they are authorized to view.
+**FR-AUTH-001:** The system shall authenticate users using secure credentials.
 
-### FR-08: Organization Data Isolation
+**FR-AUTH-002:** The system shall issue an authentication token after successful authentication.
 
-- Every organization shall have access only to its own organization-specific data.
-- The backend shall enforce organization-level data isolation.
-- The system shall prevent users from accessing resources belonging to another organization.
-- The system shall validate organization membership and permissions before processing protected operations.
+**FR-AUTH-003:** The authenticated identity shall be associated with the user's organization.
 
-### FR-09: Role-Based Authorization
+**FR-AUTH-004:** The system shall support secure password hashing and password reset workflows.
 
-- The system shall enforce role-based access control.
-- Organization Administrators shall have organization-management permissions.
-- Project Managers shall have project and task-management permissions.
-- Developers shall have permissions required to work on their assigned tasks.
-- Unauthorized operations shall be rejected by the backend.
+**FR-AUTH-005:** The system shall reject invalid, expired, or revoked authentication tokens.
 
-### FR-10: Project Dashboard
+**FR-AUTH-006:** The system shall not accept a tenant database connection string from the frontend.
 
-- The system shall provide a dashboard for authenticated users.
-- The dashboard shall display relevant project information.
-- The dashboard shall display task counts by status.
-- Users shall only see dashboard information they are authorized to access.
+### 3.3 Authorization and Role Management
+
+**FR-RBAC-001:** The system shall implement Role-Based Access Control.
+
+**FR-RBAC-002:** Each user shall have exactly one active organization role at a time.
+
+**FR-RBAC-003:** Each organization shall be able to create custom roles.
+
+**FR-RBAC-004:** An organization shall only be able to manage roles belonging to that organization.
+
+**FR-RBAC-005:** WorkSphere shall maintain a centralized permission catalog.
+
+**FR-RBAC-006:** Each organization role shall be assignable multiple permissions.
+
+**FR-RBAC-007:** A permission shall be assignable to multiple organization roles.
+
+**FR-RBAC-008:** The system shall provide default role templates, such as Admin, Project Manager, and Developer.
+
+**FR-RBAC-009:** Default role templates shall be copied into organization-specific roles during provisioning.
+
+**FR-RBAC-010:** Changes to global role templates shall not silently overwrite existing organization roles.
+
+**FR-RBAC-011:** Only authorized users shall create, modify, or assign roles.
+
+**FR-RBAC-012:** The backend shall enforce permissions for every protected operation.
+
+**FR-RBAC-013:** The system shall prevent users from assigning permissions or roles that exceed their administrative authority.
+
+**FR-RBAC-014:** The system shall maintain an audit trail for important role and permission changes.
+
+**FR-RBAC-015:** Role inheritance and hierarchical roles are outside the initial release scope.
+
+### 3.4 Subscription Management
+
+**FR-SUB-001:** WorkSphere shall provide configurable subscription plans.
+
+**FR-SUB-002:** Initial plans may include Basic, Professional, and Enterprise.
+
+**FR-SUB-003:** Each subscription plan shall define the features available under that plan.
+
+**FR-SUB-004:** An organization shall have an assigned subscription.
+
+**FR-SUB-005:** The system shall support subscription lifecycle states such as Trial, Active, Past Due, Suspended, and Cancelled, as applicable to the billing workflow.
+
+**FR-SUB-006:** The platform administrator shall be able to manage subscription plans and their feature mappings.
+
+**FR-SUB-007:** The system shall support organization-specific feature overrides or add-ons.
+
+**FR-SUB-008:** Subscription changes shall update the organization's effective feature entitlements.
+
+**FR-SUB-009:** Downgrading a subscription shall not automatically delete organization data.
+
+**FR-SUB-010:** The system shall prevent access to features that are not included in the organization's effective entitlements.
+
+### 3.5 Feature Entitlement and Permission Evaluation
+
+WorkSphere shall evaluate access using two independent checks:
+
+1. Is the feature enabled for the organization?
+2. Does the user's assigned role grant the required permission?
+
+Both conditions must be satisfied.
+
+**FR-FEAT-001:** The system shall maintain a centralized feature catalog.
+
+**FR-FEAT-002:** Subscription plans shall be associated with features through plan-feature mappings.
+
+**FR-FEAT-003:** The system shall calculate effective organization feature entitlements.
+
+**FR-FEAT-004:** The system shall support organization-specific feature overrides.
+
+**FR-FEAT-005:** The backend shall check feature entitlement before executing feature-specific operations.
+
+**FR-FEAT-006:** The backend shall separately evaluate the user's permission for the requested operation.
+
+**FR-FEAT-007:** The frontend may hide unavailable features, but frontend visibility shall not be treated as a security control.
+
+**FR-FEAT-008:** Feature entitlement changes shall not silently remove existing organization data.
+
+### 3.6 Project Management
+
+**FR-PROJ-001:** Authorized organization users shall be able to create projects.
+
+**FR-PROJ-002:** Authorized users shall be able to update and archive projects.
+
+**FR-PROJ-003:** Projects shall belong to the organization whose tenant database stores them.
+
+**FR-PROJ-004:** A project shall support multiple members.
+
+**FR-PROJ-005:** A user shall be able to participate in multiple projects within their organization.
+
+**FR-PROJ-006:** Project operations shall enforce the user's permissions.
+
+### 3.7 Task Management
+
+**FR-TASK-001:** Authorized users shall be able to create tasks within projects.
+
+**FR-TASK-002:** Tasks shall belong to a project.
+
+**FR-TASK-003:** Tasks shall support assignment to an organization member.
+
+**FR-TASK-004:** Tasks shall support status, priority, title, description, and due date.
+
+**FR-TASK-005:** Authorized users shall be able to update task details and status.
+
+**FR-TASK-006:** The system shall support task comments.
+
+**FR-TASK-007:** The system shall validate that assigned users belong to the same organization.
+
+**FR-TASK-008:** Task operations shall enforce project membership and permission rules.
+
+### 3.8 Customer Support Management
+
+**FR-SUP-001:** WorkSphere shall provide centrally managed customer support capabilities.
+
+**FR-SUP-002:** The platform shall support configurable support plans.
+
+**FR-SUP-003:** Organizations may be assigned support plans independently of their application feature entitlements.
+
+**FR-SUP-004:** Authorized organization users shall be able to create support tickets.
+
+**FR-SUP-005:** Support tickets shall be associated with the organization that created them.
+
+**FR-SUP-006:** Support personnel shall be able to view and manage tickets according to their permissions.
+
+**FR-SUP-007:** The system shall support ticket status, priority, assignment, and updates.
+
+**FR-SUP-008:** The system shall support SLA definitions and tracking according to the organization's support plan.
+
+**FR-SUP-009:** The system shall maintain ticket update history.
+
+**FR-SUP-010:** Support plan restrictions shall not be treated as application feature permissions.
+
+### 3.9 Audit and Logging
+
+**FR-AUD-001:** The system shall log important authentication and authorization events.
+
+**FR-AUD-002:** The system shall record organization provisioning activities.
+
+**FR-AUD-003:** The system shall record important role, permission, subscription, and entitlement changes.
+
+**FR-AUD-004:** Logs shall not expose passwords, access tokens, or database credentials.
+
+---
+
+## 4. Data Requirements
+
+### 4.1 Control Plane Database
+
+The Control Plane shall contain platform-wide data.
+
+Expected entities include:
+
+- Organizations
+- Users
+- TenantDatabases
+- ProvisioningOperations
+- RoleTemplates
+- RoleTemplatePermissions
+- OrganizationRoles
+- Permissions
+- OrganizationRolePermissions
+- SubscriptionPlans
+- FeatureCatalog
+- PlanFeatures
+- OrganizationSubscriptions
+- OrganizationFeatureOverrides
+- SupportPlans
+- OrganizationSupportPlans
+- SupportTickets
+- SupportTicketUpdates
+
+The final schema may introduce additional entities as implementation requirements become clearer.
+
+### 4.2 Tenant Database
+
+Each organization shall have its own tenant database.
+
+Initial entities include:
+
+- Projects
+- ProjectMembers
+- Tasks
+- TaskComments
+
+Future organization-specific operational data shall be stored in the appropriate tenant database.
+
+### 4.3 Data Relationship Rules
+
+- One organization shall have multiple users.
+- One user shall belong to one organization.
+- One organization shall have multiple organization roles.
+- One role shall have multiple permissions.
+- One permission may belong to multiple roles.
+- One subscription plan shall support multiple features.
+- One feature may be included in multiple subscription plans.
+- One project shall have multiple project members.
+- One project member may participate in multiple projects.
+
+Cross-database foreign keys between Control Plane and tenant databases shall not be assumed. The backend shall validate references that cross this boundary.
 
 ---
 
 ## 5. Non-Functional Requirements
 
-Non-functional requirements describe how well the system should operate.
+### 5.1 Security
 
-### NFR-01: Performance
+**NFR-SEC-001:** All communication between clients and APIs shall use HTTPS.
 
-- Common API requests should respond within 2 seconds under normal operating conditions.
-- Database queries should be optimized to avoid unnecessary data retrieval.
-- The system should support pagination for large data collections.
+**NFR-SEC-002:** Passwords shall be stored using a secure password hashing mechanism.
 
-### NFR-02: Scalability
+**NFR-SEC-003:** Tenant database credentials shall not be stored as plaintext in the Control Plane database.
 
-- The application should support multiple organizations.
-- The architecture should allow additional application instances to be deployed.
-- The system should support future growth in users, projects, and tasks.
+**NFR-SEC-004:** Database secrets shall be managed using Azure Key Vault or an equivalent secure secret-management service.
 
-### NFR-03: Security
+**NFR-SEC-005:** The application shall use managed identity where supported to access Azure resources.
 
-- All communication between the client and server shall use HTTPS.
-- Passwords shall be stored using a secure password-hashing mechanism.
-- Protected API endpoints shall require authentication.
-- The backend shall enforce authorization and organization-level data isolation.
-- Sensitive configuration values shall not be committed to source control.
+**NFR-SEC-006:** Tenant database resolution shall happen on the server side.
 
-### NFR-04: Reliability
+**NFR-SEC-007:** The system shall derive the user's organization from validated authentication and membership information.
 
-- The application should handle unexpected errors without exposing sensitive implementation details.
-- Database operations should maintain data consistency.
-- The system should provide appropriate error responses for failed requests.
+**NFR-SEC-008:** The system shall never trust a browser-supplied tenant identifier or database connection string as authorization evidence.
 
-### NFR-05: Maintainability
+**NFR-SEC-009:** The system shall enforce tenant isolation for all tenant-specific data operations.
 
-- The backend should follow clean coding principles and separation of concerns.
-- The application should use dependency injection.
-- Business logic should be separated from presentation and infrastructure concerns.
-- The codebase should include automated tests.
+**NFR-SEC-010:** Sensitive administrative operations shall be authorized and audited.
 
-### NFR-06: Usability
+### 5.2 Performance
 
-- The application should provide a consistent and responsive user interface.
-- Navigation should be intuitive.
-- Validation errors should be understandable to users.
+**NFR-PERF-001:** API operations shall avoid unnecessary database calls.
 
-### NFR-07: Availability
+**NFR-PERF-002:** Frequently accessed organization and tenant metadata may be cached with appropriate invalidation.
 
-- The application should be designed for deployment on Microsoft Azure.
-- The architecture should support monitoring and health checks.
-- Deployment and recovery procedures should be documented.
+**NFR-PERF-003:** Long-running provisioning operations shall execute asynchronously.
 
----
+**NFR-PERF-004:** The application shall be designed to support increasing numbers of organizations and users.
 
-## 6. Security Requirements
+Specific performance targets shall be established and measured during implementation and testing.
 
-Security is a critical requirement because WorkSphere will host data belonging to multiple organizations.
+### 5.3 Reliability and Recovery
 
-### SEC-01: Authentication
+**NFR-REL-001:** Provisioning operations shall support retries.
 
-The system shall authenticate users before allowing access to protected resources.
+**NFR-REL-002:** Provisioning steps shall be idempotent.
 
-### SEC-02: Authorization
+**NFR-REL-003:** Failed provisioning shall not result in an organization being marked Active.
 
-The backend shall verify user permissions before performing protected operations.
+**NFR-REL-004:** The system shall maintain sufficient logs to diagnose provisioning failures.
 
-### SEC-03: Tenant Isolation
+**NFR-REL-005:** Database backup and recovery procedures shall be defined for the Control Plane and tenant databases.
 
-The system shall ensure that users from one organization cannot retrieve, modify, or delete data belonging to another organization.
+### 5.4 Maintainability
 
-Tenant identity shall be derived from validated authentication and organization membership context rather than blindly trusting an organization ID supplied by the frontend.
+**NFR-MNT-001:** The backend shall follow a maintainable layered architecture.
 
-### SEC-04: API Security
+**NFR-MNT-002:** Business rules shall not be implemented exclusively in controllers.
 
-- All protected API endpoints shall validate authentication.
-- API endpoints shall enforce authorization.
-- Input data shall be validated on the backend.
-- The application shall use appropriate protection against common web application vulnerabilities.
+**NFR-MNT-003:** Database schema changes shall be managed through version-controlled migrations.
 
-### SEC-05: Password Security
+**NFR-MNT-004:** The codebase shall support automated unit and integration testing.
 
-Passwords shall never be stored in plain text. A secure password-hashing mechanism shall be used.
+### 5.5 Scalability
 
-### SEC-06: Audit Information
+**NFR-SCALE-001:** The architecture shall support adding new organizations without requiring changes to existing tenant databases.
 
-The system should record important activities such as:
+**NFR-SCALE-002:** Tenant database provisioning shall be automated.
 
-- Project creation and modification.
-- Task assignment and status changes.
-- Employee role changes.
-- Organization membership changes.
+**NFR-SCALE-003:** Background operations shall be designed to support independent scaling.
+
+**NFR-SCALE-004:** The system shall support future expansion of subscription plans, features, permissions, and support services.
 
 ---
 
-## 7. Assumptions and Constraints
+## 6. System Architecture Constraints
 
-### Assumptions
+1. The frontend shall use Angular.
+2. Backend APIs shall use ASP.NET Core.
+3. Entity Framework Core shall be used for database access where appropriate.
+4. SQL Server shall be used for the Control Plane and tenant databases.
+5. Each organization shall have a separate tenant database in the initial architecture.
+6. The Control Plane shall manage authentication, organization membership, tenant metadata, roles, permissions, subscriptions, entitlements, and support operations.
+7. Tenant databases shall store organization-specific operational data.
+8. The backend shall resolve tenant database connections using trusted server-side metadata.
+9. Tenant database secrets shall be stored in a secure secret-management service.
+10. Azure shall be the target cloud platform.
 
-- Users have access to a modern web browser.
-- Each organization has at least one Organization Administrator.
-- Users must be authenticated before accessing protected functionality.
-- Organizations can have multiple users and projects.
-- A user may belong to more than one organization, with a potentially different role in each organization.
+---
 
-### Constraints
+## 7. Business Rules
 
-- The initial application will use a shared database and shared database schema.
-- The backend will be developed using ASP.NET Core Web API.
-- The frontend will initially be developed using Angular.
-- Microsoft SQL Server will be used for persistent data storage.
-- The initial deployment target will be Microsoft Azure.
+| ID | Business Rule |
+|---|---|
+| BR-001 | One user belongs to exactly one organization. |
+| BR-002 | One user has exactly one assigned organization role at a time. |
+| BR-003 | An organization may have multiple users and multiple roles. |
+| BR-004 | Organization roles are managed independently by each organization. |
+| BR-005 | WorkSphere owns the global permission catalog. |
+| BR-006 | Default role templates are copied during organization provisioning. |
+| BR-007 | Template updates do not automatically overwrite existing organization roles. |
+| BR-008 | Organization feature access depends on effective subscription entitlements and overrides. |
+| BR-009 | User actions depend on role permissions. |
+| BR-010 | Feature entitlement and user permission are separate authorization checks. |
+| BR-011 | Each organization has its own tenant database. |
+| BR-012 | Tenant database selection is performed by the backend. |
+| BR-013 | An organization becomes Active only after successful mandatory provisioning. |
+| BR-014 | Subscription downgrade does not automatically delete organization data. |
+| BR-015 | Support entitlements are separate from application feature entitlements. |
 
 ---
 
 ## 8. Out of Scope for Initial Release
 
-The following features are not included in the first release:
+The following capabilities are not required for the initial release unless added through a future approved requirement:
 
-- Real-time chat and messaging.
-- Video conferencing.
-- AI-powered task recommendations.
-- Advanced billing and subscription management.
-- Native Android and iOS applications.
-- Third-party project management integrations.
-
-These features may be considered in future releases.
-
----
-
-## 9. Future Enhancements
-
-Potential future enhancements include:
-
-- Email and in-app notifications.
-- Advanced project analytics.
-- File attachments.
-- Activity feeds.
-- Subscription and billing management.
-- React-based alternative frontend.
-- Advanced reporting and export functionality.
+- One user belonging to multiple organizations.
+- Multiple simultaneous roles per user.
+- Role inheritance and hierarchical roles.
+- Cross-organization project collaboration.
+- Customer-managed database connection strings.
+- Automatic deletion of tenant data after subscription downgrade.
+- Advanced billing and payment gateway integration.
+- Advanced workflow automation.
+- Mobile applications.
 
 ---
 
-## 10. Acceptance Criteria
+## 9. Acceptance Criteria
 
-The initial release will be considered functionally acceptable when:
+The initial release shall be considered functionally acceptable when:
 
-1. An organization can register and create its workspace.
-2. An administrator can invite employees.
-3. Users can authenticate successfully.
-4. Authorized users can create and manage projects.
-5. Project Managers can create and assign tasks.
-6. Team members can update permitted task statuses.
-7. Users can only access data belonging to organizations they are authorized to access.
-8. Unauthorized requests are rejected by the backend.
-9. Core application functionality is covered by automated tests.
-10. The application can be deployed to the target Azure environment.
+1. A new organization can register successfully.
+2. The platform creates a separate tenant database automatically.
+3. Required migrations execute successfully.
+4. Default organization roles and permissions are created.
+5. An initial administrator account is created and assigned the Admin role.
+6. The organization becomes Active only after successful provisioning.
+7. A user can authenticate and access only their organization's data.
+8. Organization administrators can create custom roles and assign permitted permissions.
+9. Backend APIs enforce role permissions.
+10. Subscription plans control organization feature entitlements.
+11. The backend independently evaluates feature entitlements and user permissions.
+12. Authorized users can create and manage projects and tasks.
+13. Support tickets are associated with the correct organization.
+14. Provisioning failures can be diagnosed and retried.
+15. Tenant database credentials are not exposed to the frontend or stored as plaintext in the Control Plane.
 
 ---
 
-**Document End**
+## 10. Future Enhancements
+
+Potential future capabilities include:
+
+- Multiple organizations per user.
+- Enterprise single sign-on.
+- Multi-factor authentication.
+- Advanced audit reporting.
+- Usage-based billing.
+- More sophisticated entitlement history.
+- Cross-region tenant placement.
+- Tenant database migration between servers.
+- Advanced SLA reporting.
+- Notifications and real-time collaboration.
+
+---
+
+## 11. Document Approval
+
+| Role | Name | Status |
+|---|---|---|
+| Product Owner | TBD | Pending |
+| Solution Architect | TBD | Pending |
+| Development Lead | TBD | Pending |
+| QA Lead | TBD | Pending |
+
+**Document Status:** Draft — subject to review and approval.
