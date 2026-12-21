@@ -199,6 +199,7 @@ The system shall support:
 | Pending | Subscription has been created but is not yet active |
 | Trial | Organization is using a trial subscription |
 | Active | Subscription is currently valid |
+| PastDue |	Payment or renewal is overdue, where billing applies|
 | Expired | Subscription validity period has ended |
 | Suspended | Subscription access has been temporarily restricted |
 | Cancelled | Subscription has been cancelled |
