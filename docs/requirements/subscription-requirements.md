@@ -13,17 +13,26 @@ This document defines the subscription management requirements for WorkSphere.
 
 WorkSphere is a multi-tenant project and task management SaaS platform. Organizations subscribe to plans that determine which platform features they are entitled to use.
 
-The subscription module is responsible for managing:
+The Subscription Module is responsible for managing:
 
 - Subscription plans.
 - Organization subscriptions.
-- Plan features.
-- Feature entitlements.
+- Plan-feature configuration in coordination with the Entitlement Module.
 - Subscription lifecycle.
 - Upgrades and downgrades.
-- Trials.
 - Subscription expiration and renewal.
-- Subscription enforcement.
+- Subscription history.
+- Subscription-related administrative operations.
+
+The Entitlement Module is responsible for:
+
+- Feature catalog management.
+- Plan-feature mappings.
+- Organization-level feature overrides.
+- Effective feature entitlement evaluation.
+- Entitlement recalculation and enforcement support.
+
+The Authorization Module remains responsible for individual user permissions.
 
 This document defines expected system behavior independently of the physical database implementation.
 
@@ -156,16 +165,18 @@ Changing the feature configuration of a plan shall not directly modify an organi
 
 ### 4.4 Plan Status
 
-A plan shall support the following statuses:
+A subscription plan shall support the following status:
 
-- Draft
-- Active
-- Inactive
-- Archived
+| Status | Meaning |
+|---|---|
+| Active | The plan is available for new organization subscriptions |
+| Inactive | The plan is unavailable for new organization subscriptions |
 
-Only active plans shall be available for new organization subscriptions.
+The initial implementation shall use the `IsActive` Boolean field to represent plan availability.
 
 Deactivating a plan shall not automatically terminate existing organization subscriptions.
+
+Historical subscription records shall retain their original plan references.
 
 ## 5. Organization Subscription Management
 
@@ -233,11 +244,14 @@ When an organization receives a subscription:
 An organization's feature access may originate from:
 
 - Subscription plan.
-- Trial.
+- Trial subscription.
 - Platform administrator override.
-- Organization-specific commercial agreement.
 
-The system shall retain the source of an entitlement so that access decisions can be explained and audited.
+The system shall retain the source of each entitlement so that access decisions can be explained and audited.
+
+Organization-specific commercial agreements may be supported in a future version through an explicitly defined entitlement configuration and database model.
+
+The initial implementation shall not introduce a separate commercial agreement entitlement mechanism.
 
 ### 6.3 Organization-Level Overrides
 
