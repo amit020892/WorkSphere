@@ -442,34 +442,46 @@ A resolution target shall not be required when the support plan does not define 
 
 ### 9.3 SLA Calculation
 
-For Version 1:
+For Version 1, the system shall calculate SLA measurements using UTC timestamps and elapsed hours.
 
-- SLA calculations shall use UTC timestamps.
-- Response-time targets shall use elapsed hours.
-- Resolution-time targets shall use elapsed hours.
-- The applicable support plan shall be determined from the organization's effective support plan assignment.
-- First meaningful agent response shall be identified from the ticket update history.
-- Resolution shall be identified by the ticket's transition to Resolved.
+The following rules shall apply:
 
-The system may calculate target deadlines from ticket creation time and the applicable support plan.
+1. The support plan assigned to the organization at the time of ticket creation shall determine the ticket's response-time and optional resolution-time targets.
+2. The system shall identify the applicable organization support-plan assignment using its effective start and end dates.
+3. Historical organization support-plan assignments shall be retained and their effective dates shall not be silently modified.
+4. Once a support plan has been used in an organization assignment, its response-time and resolution-time targets shall not be modified. A different set of targets shall require a new support plan.
+5. The response-time measurement shall run from ticket creation until the first meaningful response from an authorized support agent.
+6. The resolution-time measurement, when a resolution target is configured, shall run from ticket creation until the ticket's first transition to `Resolved`.
+7. An automatic ticket-creation acknowledgement shall not count as a meaningful support-agent response.
 
-The current database design does not contain dedicated persisted SLA deadline or breach fields. SLA deadline and breach information shall therefore be calculated from existing support-plan, ticket, and update data unless a future database revision introduces dedicated SLA tracking.
+The system shall calculate SLA deadlines and elapsed measurements from the applicable support-plan targets, ticket creation timestamp, and ticket update history.
+
+The current database design does not contain dedicated persisted SLA deadline or breach fields. SLA deadline and breach information shall therefore be calculated from existing support-plan, assignment, ticket, and update data unless a future database revision introduces dedicated SLA tracking.
 
 ### 9.4 SLA Breach Identification
 
-The system shall be able to identify whether a response or configured resolution target has been exceeded.
+The system shall identify whether a response-time target or configured resolution-time target has been exceeded.
 
 An SLA breach shall not automatically close, delete, or reject a ticket.
 
 Breach information shall be available to authorized support operations personnel.
 
-### 9.5 SLA Policy Changes
+The system shall use the original SLA targets applicable at ticket creation when evaluating a ticket.
 
-Changes to a support plan shall not silently alter the historical support-plan assignment.
+### 9.5 SLA Policy Changes and Ticket Reopening
 
-The applicable support plan and effective assignment shall be used when evaluating a ticket.
+A support-plan change shall apply to tickets created under the new effective assignment. It shall not silently change the SLA targets applicable to previously created tickets.
 
-The initial implementation shall not introduce complex retrospective SLA recalculation.
+The system shall preserve historical support-plan assignments and shall not retrospectively recalculate existing ticket SLA targets because an organization receives a different support plan.
+
+When a ticket is reopened:
+
+1. The original response-time measurement shall remain unchanged.
+2. The original first-resolution measurement shall remain unchanged.
+3. Reopening shall not restart the original response-time or resolution-time SLA calculation.
+4. Subsequent ticket activity shall continue to be recorded in the ticket communication and status history.
+
+Version 1 shall not provide separate SLA measurement cycles for reopened tickets. This limitation may be addressed in a future version if required by support operations.
 
 ### 9.6 SLA Limitations
 
