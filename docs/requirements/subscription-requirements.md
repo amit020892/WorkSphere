@@ -40,11 +40,10 @@ The subscription module shall support:
 5. Subscription activation and expiration.
 6. Subscription upgrades and downgrades.
 7. Trial subscriptions.
-8. Optional feature add-ons.
-9. Organization-level feature overrides.
-10. Subscription status management.
-11. Feature entitlement evaluation.
-12. Subscription audit history.
+8. Organization-level feature overrides.
+9. Subscription status management.
+10. Feature entitlement evaluation.
+11. Subscription audit history.
 
 ### 2.2 Out of Scope
 
@@ -56,6 +55,7 @@ The following are not part of the initial subscription implementation:
 - Usage-based billing.
 - Complex revenue recognition.
 - Automated collection and payment retries.
+- Optional feature add-ons.
 
 These may be introduced in future versions.
 
@@ -339,19 +339,22 @@ The exact trial duration and conversion policy shall be configurable.
 
 ## 9. Add-On Management
 
-WorkSphere may support optional feature add-ons.
+Optional feature add-ons are planned as a future enhancement.
 
-An add-on shall allow an organization to access a feature that is not included in its base subscription.
+They are excluded from the initial subscription implementation.
 
-The system shall:
+When introduced, add-on management shall support:
 
-- Associate add-ons with organizations.
-- Identify the features provided by each add-on.
-- Maintain activation and expiration information.
-- Record the source of the entitlement.
-- Recalculate effective entitlements when an add-on changes.
+- A platform-managed add-on catalog.
+- Association of add-ons with organizations.
+- Mapping of add-ons to one or more features.
+- Activation and expiration dates.
+- Auditable add-on assignment and removal.
+- Recalculation of effective organization feature entitlements.
 
-An add-on shall not modify the organization's base subscription plan.
+Add-ons shall remain separate from the organization's base subscription plan.
+
+The future database design shall define the required add-on entities and their ownership within the Subscription and Entitlement modules before implementation.
 
 ## 10. Feature Access Enforcement
 
