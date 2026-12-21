@@ -21,7 +21,7 @@ The subscription module is responsible for managing:
 - Feature entitlements.
 - Subscription lifecycle.
 - Upgrades and downgrades.
-- Trials and add-ons.
+- Trials.
 - Subscription expiration and renewal.
 - Subscription enforcement.
 
@@ -233,7 +233,6 @@ When an organization receives a subscription:
 An organization's feature access may originate from:
 
 - Subscription plan.
-- Purchased add-on.
 - Trial.
 - Platform administrator override.
 - Organization-specific commercial agreement.
