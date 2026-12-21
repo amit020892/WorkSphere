@@ -221,11 +221,18 @@ A support plan change shall not delete or automatically close existing tickets.
 
 ### 5.4 Missing Support Plan
 
-If an organization does not have a valid support plan, the system shall apply the platform-defined default support policy, if configured.
+An organization must have a valid, active support-plan assignment before submitting a support ticket.
 
-The system shall not silently invent response or resolution targets.
+If an organization does not have a valid support-plan assignment:
 
-If no default policy exists, the support request shall be recorded and flagged for authorized support administration rather than discarded.
+1. The system shall not accept a new support ticket.
+2. The API shall return a clear error explaining that support-plan configuration is unavailable.
+3. The system shall record the failure for operational investigation.
+4. An authorized WorkSphere platform administrator shall be able to assign or restore an appropriate support plan.
+
+The system shall not invent response-time or resolution-time targets.
+
+Existing support tickets and their communication history shall remain accessible to authorized support personnel even if the organization's support-plan assignment subsequently expires or becomes inactive.
 
 ## 6. Support Agent Management
 
