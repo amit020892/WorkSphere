@@ -131,37 +131,60 @@ The application is designed as a cohesive system with independently owned busine
 ### High-Level Architecture
 
 ```text
-                  Users
-                    |
-                    v
-             Angular Frontend
-                    |
-                    v
-             ASP.NET Core API
-                    |
-          Authentication & Authorization
-                    |
-                    v
-              Application Layer
-                    |
-       +------------+-------------+
-       |            |             |
-       v            v             v
-    Identity     Projects      Support
-       |            |             |
-       +------------+-------------+
-                    |
-                    v
-              Data Access Layer
-                    |
-          +---------+----------+
-          |                    |
-          v                    v
-     Control Plane         Tenant Databases
-       Database             (Per Organization)
+                  ```text
+                         Users
+                           |
+                           v
+                   Angular Frontend
+                           |
+                           v
+                  ASP.NET Core Web API
+                           |
+                           v
+              Authentication & Authorization
+                           |
+                           v
+                    Application Layer
+                           |
+       +-------------------+-------------------+
+       |                   |                   |
+       v                   v                   v
+    Identity            Projects            Support
+       |                   |                   |
+       v                   v                   v
+   User Access       Project & Task       Tickets & SLA
+                      Management          Management
+
+       +-------------------+-------------------+
+       |                   |                   |
+       v                   v                   v
+  Subscription         Entitlement            Audit
+  Management           Management            Module
+       |                   |                   |
+       +-------------------+-------------------+
+                           |
+                           v
+                    Data Access Layer
+                           |
+              +------------+------------+
+              |                         |
+              v                         v
+        Control Plane              Tenant Databases
+          Database               (One per Organization)
+              |
+              +-- Identity
+              +-- Subscription
+              +-- Entitlement
+              +-- Support
+              +-- Audit
+              +-- Other platform modules
 ```
 
-This diagram represents the intended logical architecture. Detailed implementation boundaries and deployment decisions are maintained in the architecture documentation.
+**Architecture note:**
+
+WorkSphere follows a modular monolith architecture. Each module owns its business logic and data access responsibilities. Modules communicate through defined application contracts rather than directly accessing another module's tables.
+
+The Control Plane stores platform-wide information, while tenant databases store organization-specific operational data.
 
 ### Modular Design Principles
 
