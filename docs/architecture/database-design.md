@@ -1,7 +1,7 @@
 # WorkSphere — Database Design
 
-**Document Version:** 3.0  
-**Status:** Final — Baseline for Implementation  
+**Document Version:** 3.1  
+**Status:** Proposed Baseline for Review  
 **Last Updated:** 21 December 2026
 
 ---

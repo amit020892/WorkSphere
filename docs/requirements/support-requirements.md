@@ -1,7 +1,7 @@
 # WorkSphere — Support Requirements
 
-**Document Version:** 1.0  
-**Status:** Proposed Baseline for Implementation  
+**Document Version:** 1.1 
+**Status:** Proposed Baseline for Review  
 **Last Updated:** 21 December 2026  
 **Document Type:** Functional and Non-Functional Requirements
 
