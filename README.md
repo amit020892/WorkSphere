@@ -346,7 +346,13 @@ The `docs/` directory contains the project's architecture and requirements docum
 | [Subscription Requirements](docs/requirements/subscription-requirements.md) | Subscription and feature entitlement requirements |
 | [Support Requirements](docs/requirements/support-requirements.md) | Support plans, ticket management and SLA requirements |
 
-These documents establish the current design baselines. Their individual version and approval status are maintained within each document.
+### Implementation
+
+| Document | Description |
+|---|---|
+| [Support Module Implementation Plan](docs/implementation/support-module-implementation-plan.md) | Phased implementation sequence, dependencies, testing and acceptance criteria |
+
+Document versions and approval states are maintained within each document. Proposed updates must be reviewed before they are treated as approved implementation baselines.
 
 ---
 
