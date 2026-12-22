@@ -1,8 +1,8 @@
 # WorkSphere — System Architecture
 
-**Document Version:** 2.0  
-**Status:** Final — Baseline for Implementation  
-**Last Updated:** 21 December 2026
+**Document Version:** 2.1  
+**Status:** Proposed Update — Pending Review  
+**Last Updated:** 22 December 2026
 
 ---
 
@@ -84,7 +84,8 @@ Responsibilities include:
 - Feature catalog and feature entitlements.
 - Tenant database registry.
 - Tenant provisioning operations.
-- Support plans and support ticket management.
+- Support plans, support-agent profiles, support tickets, and ticket communication.
+- Support-agent authentication and Support-specific administration authorization, kept separate from organization-user roles.
 - Platform auditing and administration.
 
 The Control Plane uses one shared SQL Server database.
@@ -159,6 +160,8 @@ flowchart TB
 
 WorkSphere uses a modular monolith architecture.
 
+Support-agent identities are distinct from organization-user identities. For Support Module scope, support administrators are SupportAgents with explicit Support administration permissions. This Support-scoped authorization model must not be reused as an implicit authorization grant in other platform modules.
+
 A modular monolith is a single deployable backend application containing multiple independently organized business modules.
 
 Each module has clear responsibilities and owns its internal implementation.
@@ -187,7 +190,8 @@ Microservices will only be introduced when independent deployment, scaling, or o
 | Subscription | Plans and organization subscriptions | `subscription` |
 | Entitlement | Feature catalog, plan features and overrides | `entitlement` |
 | Tenant Management | Tenant database registration and provisioning | `tenant` |
-| Support | Support plans, agents, tickets and updates | `support` |
+| Support | Support plans, support-agent profiles, tickets and updates | `support` |
+| Audit | Append-only platform and organization audit records | `audit` |
 | Audit | Platform and organization audit records | `audit` |
 
 Each module owns:
