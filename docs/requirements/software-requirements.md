@@ -1,9 +1,10 @@
 # WorkSphere — Software Requirements Specification (SRS)
 
-**Document Version:** 2.0  
-**Status:** Draft  
+**Document Version:** 2.1  
+**Status:** Draft — Updated for Architecture Alignment  
 **Project:** WorkSphere  
 **Document Type:** Software Requirements Specification
+**Last Updated:** 22 December 2026
 
 ---
 
@@ -88,10 +89,14 @@ The following business rules apply:
 The system will support these user categories:
 
 **Platform Administrator**
-- Manages platform-level configuration.
+- Manages authorized platform-level configuration.
 - Manages subscription plans and feature catalog.
 - Oversees organization provisioning.
-- Manages platform support operations.
+
+**Support Personnel**
+- Are WorkSphere support-team identities distinct from organization-user identities.
+- Access Support operations only through explicitly granted platform-level Support permissions.
+- A Support administrator is a Support Personnel identity granted Support administration permissions; this does not grant permissions to unrelated platform modules.
 
 **Organization Administrator**
 - Manages organization users.
@@ -103,10 +108,6 @@ The system will support these user categories:
 **Organization Members**
 - Access projects and tasks according to their assigned role.
 - Perform only the actions permitted by their role.
-
-**Support Personnel**
-- Access support operations according to their platform support permissions.
-- Manage support tickets and service-level commitments.
 
 ---
 
@@ -289,6 +290,14 @@ Both conditions must be satisfied.
 
 **FR-SUP-010:** Support plan restrictions shall not be treated as application feature permissions.
 
+**FR-SUP-011:** Support Personnel authentication and authorization shall be separate from organization-user authentication and organization roles.
+
+**FR-SUP-012:** Support administration permissions shall be explicitly granted to Support Personnel identities and enforced by the backend.
+
+**FR-SUP-013:** The system shall validate ticket status transitions according to the approved Support Requirements document.
+
+**FR-SUP-014:** Support-agent actions shall be audited using the `SupportAgent` actor category.
+
 ### 3.9 Audit and Logging
 
 **FR-AUD-001:** The system shall log important authentication and authorization events.
@@ -298,6 +307,8 @@ Both conditions must be satisfied.
 **FR-AUD-003:** The system shall record important role, permission, subscription, and entitlement changes.
 
 **FR-AUD-004:** Logs shall not expose passwords, access tokens, or database credentials.
+
+**FR-AUD-005:** Audit records shall distinguish `OrganizationUser`, `SupportAgent`, and `System` actors, with actor identifiers required for non-system actors.
 
 ---
 
@@ -325,10 +336,12 @@ Expected entities include:
 - OrganizationFeatureOverrides
 - SupportPlans
 - OrganizationSupportPlans
+- SupportAgents
 - SupportTickets
 - SupportTicketUpdates
+- AuditLogs
 
-The final schema may introduce additional entities as implementation requirements become clearer.
+Support-agent authentication credentials shall not be stored in the SupportAgents profile table. Any additional identity mapping or outbox entities require an approved database-design update before implementation.
 
 ### 4.2 Tenant Database
 
