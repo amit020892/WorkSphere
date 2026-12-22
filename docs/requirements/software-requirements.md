@@ -1,7 +1,7 @@
 # WorkSphere — Software Requirements Specification (SRS)
 
-**Document Version:** 2.1  
-**Status:** Draft — Updated for Architecture Alignment  
+**Document Version:** 2.2  
+**Status:** Draft — Architecture Aligned; Formal Approval Pending  
 **Project:** WorkSphere  
 **Document Type:** Software Requirements Specification
 **Last Updated:** 22 December 2026
@@ -88,10 +88,11 @@ The following business rules apply:
 
 The system will support these user categories:
 
-**Platform Administrator**
-- Manages authorized platform-level configuration.
-- Manages subscription plans and feature catalog.
-- Oversees organization provisioning.
+**Platform Administrator (administrative persona; identity design pending)**
+- Represents authorized WorkSphere platform operations personnel, separate from organization users and Support Personnel.
+- May manage platform configuration only after a dedicated platform-administrator identity and authorization model is approved.
+- Must not inherit access from an organization role or SupportAgent permission.
+- Protected platform-administration endpoints, including subscription-plan administration and manual entitlement overrides, are blocked until that design is approved.
 
 **Support Personnel**
 - Are WorkSphere support-team identities distinct from organization-user identities.
@@ -210,6 +211,8 @@ The system will support these user categories:
 **FR-SUB-009:** Downgrading a subscription shall not automatically delete organization data.
 
 **FR-SUB-010:** The system shall prevent access to features that are not included in the organization's effective entitlements.
+
+**FR-SUB-011:** Platform-administration operations shall require a separately approved platform-administrator identity and authorization model. Organization-user roles and SupportAgent permissions shall not grant platform-administration access.
 
 ### 3.5 Feature Entitlement and Permission Evaluation
 
@@ -341,7 +344,7 @@ Expected entities include:
 - SupportTicketUpdates
 - AuditLogs
 
-Support-agent authentication credentials shall not be stored in the SupportAgents profile table. Any additional identity mapping or outbox entities require an approved database-design update before implementation.
+Support-agent authentication credentials shall not be stored in the SupportAgents profile table. The SupportTicketUpdates author type shall distinguish `OrganizationUser`, `SupportAgent`, and `System`; only System updates may omit the author identifier. Modules that publish durable cross-module events shall own their transactional outbox table and deliver events idempotently. The Audit Module shall deduplicate outbox deliveries using the source event identifier. Any additional identity mapping or schema changes require an approved database-design update before implementation.
 
 ### 4.2 Tenant Database
 
@@ -543,4 +546,4 @@ Potential future capabilities include:
 | Development Lead | TBD | Pending |
 | QA Lead | TBD | Pending |
 
-**Document Status:** Draft — subject to review and approval.
+**Document Status:** Draft — architecture-aligned; formal role-based approval remains pending. Platform-administrator identity and authorization design is a prerequisite for protected platform-administration endpoints.

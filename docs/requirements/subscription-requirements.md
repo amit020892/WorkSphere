@@ -1,8 +1,8 @@
 # WorkSphere — Subscription Requirements
 
-**Document Version:** 1.0  
-**Status:** Proposed Baseline for Implementation  
-**Last Updated:** 21 December 2026  
+**Document Version:** 1.1  
+**Status:** Approved Version 1 Requirements Baseline — Platform Admin Design Required Before Admin Endpoints  
+**Last Updated:** 22 December 2026  
 **Document Type:** Functional and Non-Functional Requirements
 
 ---
@@ -125,7 +125,7 @@ A subscription must never directly grant an individual user permission to perfor
 
 ### 4.1 Plan Management
 
-The platform administrator shall be able to create, update, activate, and deactivate subscription plans.
+The authorized platform-administration capability shall support creating, updating, activating, and deactivating subscription plans. The identity provider, platform-administrator principal, permission model, bootstrap process, and audit actor mapping are not defined by the current Version 1 architecture. Therefore, protected runtime administration endpoints must not be implemented until a separate Platform Administrator Identity and Authorization Design is approved. SupportAgent permissions and organization-user roles must not be reused for this purpose.
 
 Each plan shall have:
 
@@ -442,7 +442,7 @@ The Support Module shall own support-plan and support-service behavior.
 
 ### 12.1 Platform Administration
 
-Only authorized platform administrators shall be able to:
+Only authorized platform administrators shall be able to perform the following operations. The authorization prerequisite described in Section 4.1 must be satisfied before protected endpoints are implemented.
 
 - Create and modify subscription plans.
 - Configure plan-feature associations.
@@ -474,7 +474,7 @@ The system shall record important subscription operations, including:
 - Administrative overrides.
 - Trial activation and expiration.
 
-Audit records shall identify the actor, organization where applicable, action, timestamp, and relevant change details.
+Audit records shall identify the actor, organization where applicable, action, timestamp, and relevant change details. The Audit Module's Version 1 actor categories are `OrganizationUser`, `SupportAgent`, and `System`. Platform-administrator actions must not be mislabeled as `SupportAgent`; the actor model and any required schema extension must be approved before human-operated platform-administration endpoints are enabled.
 
 ## 13. Reliability and Failure Handling
 
@@ -531,7 +531,7 @@ Logs shall contain sufficient context for troubleshooting without exposing secre
 
 The subscription module shall be considered ready for its initial implementation when:
 
-1. Platform administrators can manage subscription plans.
+1. Subscription plans and feature mappings can be managed only through an approved platform-administration mechanism; protected runtime endpoints remain blocked until the platform-administrator identity and authorization design is approved.
 2. Plans can be associated with multiple features.
 3. An organization receives a default subscription during registration.
 4. Organization feature entitlements are initialized correctly.

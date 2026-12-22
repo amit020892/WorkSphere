@@ -1,7 +1,7 @@
 # WorkSphere — Multi-Tenancy Architecture
 
-**Document Version:** 1.1  
-**Status:** Proposed Update — Pending Review  
+**Document Version:** 1.2  
+**Status:** Approved Version 1 Baseline  
 **Last Updated:** 22 December 2026
 
 ---
@@ -452,7 +452,7 @@ Examples:
 - Tenant `ProjectMembers.UserId` references a Control Plane user.
 - Tenant `Tasks.AssignedToUserId` references a tenant project member.
 
-These are logical references, not cross-database foreign keys.
+These are logical references, not cross-database foreign keys. Version 1 also prohibits foreign keys between independently owned modules inside the shared Control Plane database; those references are validated through application contracts.
 
 ### 10.1 Validation Strategy
 

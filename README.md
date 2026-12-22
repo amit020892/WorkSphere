@@ -335,17 +335,17 @@ The `docs/` directory contains the project's architecture and requirements docum
 
 | Document | Description |
 |---|---|
-| [System Architecture](docs/architecture/system-architecture.md) | High-level application architecture |
-| [Multi-Tenancy Architecture](docs/architecture/multi-tenancy-architecture.md) | Tenant isolation and database provisioning |
-| [Database Design](docs/architecture/database-design.md) | Database structure and module ownership |
+| [System Architecture](docs/architecture/system-architecture.md) | High-level application architecture — Version 1 baseline |
+| [Multi-Tenancy Architecture](docs/architecture/multi-tenancy-architecture.md) | Tenant isolation and database provisioning — Version 1 baseline |
+| [Database Design](docs/architecture/database-design.md) | Database structure and module ownership — Version 1 baseline |
 
 ### Requirements
 
 | Document | Description |
 |---|---|
 | [Software Requirements Specification](docs/requirements/software-requirements.md) | Overall functional and non-functional requirements (Draft) |
-| [Subscription Requirements](docs/requirements/subscription-requirements.md) | Subscription and feature entitlement requirements |
-| [Support Requirements](docs/requirements/support-requirements.md) | Support plans, ticket management and SLA requirements |
+| [Subscription Requirements](docs/requirements/subscription-requirements.md) | Subscription and feature entitlement requirements — platform-admin identity prerequisite noted |
+| [Support Requirements](docs/requirements/support-requirements.md) | Support plans, ticket management and SLA requirements — Version 1 baseline |
 
 ### Implementation
 
@@ -353,7 +353,7 @@ The `docs/` directory contains the project's architecture and requirements docum
 |---|---|
 | [Support Module Implementation Plan](docs/implementation/support-module-implementation-plan.md) | Phased implementation sequence, dependencies, testing and acceptance criteria |
 
-Document versions and approval states are maintained within each document. Proposed updates must be reviewed before they are treated as approved implementation baselines.
+Architecture, database, and Support requirements baselines have been reviewed and finalized for Version 1 planning. The SRS remains a draft pending formal role-based approval. Support-agent authentication and general platform-administrator identity are explicit prerequisites for their respective protected administration endpoints.
 
 ---
 

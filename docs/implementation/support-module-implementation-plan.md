@@ -1,11 +1,11 @@
 # WorkSphere — Support Module Implementation Plan
 
-**Document Version:** 1.1  
-**Status:** Proposed Update — Pending Review  
+**Document Version:** 1.2  
+**Status:** Approved Implementation Plan — Phase 0 Pending  
 **Last Updated:** 22 December 2026  
 **Related Documents:**
-- `docs/architecture/database-design.md` — Version 3.2 (proposed update)
-- `docs/requirements/support-requirements.md` — Version 1.2 (proposed update)
+- `docs/architecture/database-design.md` — Version 3.3 (approved Version 1 baseline)
+- `docs/requirements/support-requirements.md` — Version 1.3 (approved Version 1 baseline)
 
 ---
 
@@ -65,13 +65,15 @@ The Support Module will use:
 - Module-owned entity configurations.
 - Module-owned migrations.
 
-The five approved Support tables are:
+The five approved Support domain tables are:
 
 1. `SupportPlans`
 2. `OrganizationSupportPlans`
 3. `SupportAgents`
 4. `SupportTickets`
 5. `SupportTicketUpdates`
+
+In addition, the Support Module owns its `OutboxMessages` infrastructure table and migration for durable Support-to-Audit event delivery, as required by Database Design. This infrastructure table is separate from the five Support domain tables.
 
 The Audit Module owns `AuditLogs`. The Support Module must not directly modify Audit Module tables.
 
@@ -101,7 +103,7 @@ The Support Module must not require direct access to tenant database tables.
 
 ### 3.4 Audit Delivery and Transaction Reliability
 
-The Support Module must use the Audit Module's published contract and must never write directly to `AuditLogs`. Separate DbContexts do not automatically share a transaction. Before implementing workflows that require both a Support data change and an audit event, document the reliability strategy. The strategy must guarantee durable audit delivery through an explicitly shared transaction where appropriate or a transactional outbox with clear table ownership. Do not introduce an outbox table without updating the database design.
+The Support Module must use the Audit Module's published contract and must never write directly to `AuditLogs`. Version 1 uses the Support-owned transactional outbox defined in Database Design. The ticket or assignment change and its outbox message are written in one Support transaction. A dispatcher delivers the event to Audit with retry and idempotent consumption using the stable event identifier. Tests must cover rollback, retry, duplicate delivery, and dispatcher failure.
 
 ---
 
@@ -198,7 +200,7 @@ Establish the module structure and its dependencies.
 **Priority:** High  
 **Status:** Planned
 
-Implement the five approved Support database entities.
+Implement the five approved Support domain entities and the Support-owned `OutboxMessages` infrastructure table.
 
 #### Activities
 
@@ -223,7 +225,8 @@ Implement the five approved Support database entities.
 
 #### Acceptance Criteria
 
-- All five approved tables exist.
+- All five approved Support domain tables exist.
+- The Support-owned `OutboxMessages` table and dispatcher persistence are implemented for required audit events.
 - The database schema matches the approved design.
 - Required constraints and indexes are present.
 - No unauthorized cross-module foreign keys are introduced.
@@ -600,7 +603,7 @@ A Support Module feature is considered complete only when:
 
 **Next Deliverable:** Support Agent Identity and Authorization Design Document.
 
-The Database Design and Support Requirements updates referenced by this plan remain proposed until reviewed and approved. No schema or application implementation may rely on those proposed changes before approval.
+Database Design Version 3.3 and Support Requirements Version 1.3 are the approved Version 1 baselines. Phase 0 remains a prerequisite: no protected Support endpoint or Support-agent authentication implementation may begin until the Support Agent Identity and Authorization Design is reviewed and approved.
 
 No Support Module implementation should begin until the identity and authorization design has been reviewed and approved.
 

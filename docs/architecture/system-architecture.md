@@ -1,7 +1,7 @@
 # WorkSphere — System Architecture
 
-**Document Version:** 2.1  
-**Status:** Proposed Update — Pending Review  
+**Document Version:** 2.2  
+**Status:** Approved Version 1 Baseline  
 **Last Updated:** 22 December 2026
 
 ---
@@ -454,7 +454,9 @@ WorkSphere centrally manages:
 
 Support entitlements are independent of application feature permissions.
 
-Support agents are WorkSphere support personnel and must not be treated as ordinary organization users.
+Support agents are WorkSphere support personnel and must not be treated as ordinary organization users. Support administration is a Support-scoped permission granted to SupportAgent identities; it does not authorize subscription, entitlement, tenant, or other unrelated platform administration.
+
+A general Platform Administrator identity and authorization model is not defined by the Version 1 architecture. Protected platform-administration endpoints (including subscription-plan administration and manual entitlement overrides) must not be implemented until a separate platform-administrator identity and authorization design is approved. Organization-user roles and SupportAgent permissions must not be repurposed to fill this gap.
 
 Support operations must validate the organization and user references associated with support tickets.
 
@@ -512,7 +514,7 @@ Each module owns its own DbContext and migrations.
 - Migration failures must be logged and recoverable.
 - Destructive production migrations require explicit review and controlled execution.
 
-Cross-module transactions must be coordinated explicitly. Separate DbContexts do not automatically provide a shared transaction.
+Cross-module transactions must be coordinated explicitly. Separate DbContexts do not automatically provide a shared transaction. For durable cross-module events, Version 1 uses module-owned transactional outboxes and idempotent consumers as defined in Database Design. The source module commits its business change and outbox message atomically; delivery to Audit is retried and deduplicated.
 
 ## 14. Security Architecture
 

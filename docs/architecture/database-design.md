@@ -1,7 +1,7 @@
 # WorkSphere — Database Design
 
-**Document Version:** 3.2  
-**Status:** Proposed Update — Pending Review  
+**Document Version:** 3.3  
+**Status:** Approved Version 1 Baseline  
 **Last Updated:** 22 December 2026
 
 ---
@@ -152,7 +152,30 @@ public interface IFeatureEntitlementService
 
 Similarly, authorization decisions should be requested through an authorization contract rather than by directly querying role tables.
 
-Cross-module workflows must be coordinated explicitly. Use an outbox or other reliable messaging mechanism when a workflow requires durable event delivery. Separate DbContexts do not automatically share a transaction, even when they use the same physical database. Before implementing a workflow that must update one module and audit that change in another, document the transaction or outbox strategy. Do not add an outbox table to a module's schema without assigning explicit ownership and updating this design.
+### 3.5 Reliable Event Delivery — Transactional Outbox
+
+A module that must publish a durable cross-module event shall own an `OutboxMessages` table in its own schema and migration history. This is module-owned infrastructure data, not a shared business-data table.
+
+The initial table contract is:
+
+| Column | Type | Constraints |
+|---|---|---|
+| OutboxMessageId | uniqueidentifier | PK; stable event identifier |
+| EventType | nvarchar(200) | NOT NULL |
+| Payload | nvarchar(max) | NOT NULL; versioned event payload |
+| OccurredAtUtc | datetime2 | NOT NULL |
+| CreatedAtUtc | datetime2 | NOT NULL |
+| ProcessedAtUtc | datetime2 | NULL |
+| AttemptCount | int | NOT NULL |
+| LastError | nvarchar(2000) | NULL |
+
+The producing module shall insert the outbox row in the same local transaction as the business change. A dispatcher shall retry unprocessed messages with bounded backoff, record delivery attempts, and mark a message processed only after the receiving contract confirms successful handling. Consumers must deduplicate using `OutboxMessageId`. Outbox retention and operational monitoring shall be defined before production deployment.
+
+The Audit Module shall persist the source event identifier in `AuditLogs.SourceEventId` and enforce uniqueness for non-NULL values. This makes audit consumption idempotent when a message is delivered more than once. Audit records remain owned exclusively by the Audit Module.
+
+The outbox does not create a distributed transaction across modules or databases. It provides reliable, retryable delivery with at-least-once semantics.
+
+Cross-module workflows must be coordinated explicitly. Separate DbContexts do not automatically share a transaction, even when they use the same physical database. Version 1 shall use a **module-owned transactional outbox** for cross-module events that must be delivered reliably (including required audit events). The event-producing module writes its business change and its outbox message in the same local database transaction. A background dispatcher delivers the message through the receiving module's application contract and retries failed deliveries. Delivery is at-least-once; consumers must therefore be idempotent. No module may write directly to another module's tables.
 
 ## 4. Control Plane Database
 
@@ -355,7 +378,7 @@ Constraints:
 - The assigned user and role must belong to the same organization.
 - The user must be an active member of the organization.
 
-Where practical, enforce organization consistency with a composite unique key on `(OrganizationId, UserId)` in the Identity module and a composite foreign key from the assignment table. Because these tables have separate module ownership, this cross-module constraint is an explicitly approved exception only if the physical schema and migration strategy support it. Otherwise, validate the relationship through the Identity and Authorization application contracts.
+The Authorization Module shall validate through the Identity application contract that the user exists, is active, and belongs to the specified organization. It shall also validate that the role exists, is active, and belongs to that same organization. These checks are mandatory on every assignment or reassignment. Version 1 shall not add a cross-module foreign key or depend on Identity's internal EF Core entities.
 
 Role assignment and role-management operations must enforce authorization on the server.
 
@@ -484,10 +507,13 @@ Stores organization-specific feature entitlement overrides.
 
 Constraints:
 
-- One effective override per organization and feature at a time in Version 1.
+- Effective override periods for the same organization and feature must not overlap.
+- `ValidUntilUtc`, when supplied, must be later than `ValidFromUtc`.
+- Concurrent override changes must be serialized or protected by an equivalent concurrency-control strategy.
 - Overrides can enable or disable features independently of the plan mapping.
 - Changes must be auditable.
 - Expired overrides must not be treated as active.
+- Historical override records must be retained according to the platform data-retention policy.
 
 ### 8.4 Feature Entitlement Evaluation
 
@@ -533,7 +559,8 @@ Stores tenant database registration and connection-secret metadata.
 
 Constraints:
 
-- One active tenant database registration per organization in Version 1.
+- One active tenant database registration per organization in Version 1. Enforce this with a filtered unique index on `OrganizationId` for rows whose status is `Active`.
+- Historical, failed, suspended, and decommissioned registrations may be retained; a replacement registration must not overwrite historical metadata.
 - Database metadata belongs to the Tenant Management module.
 - `SecretReference` identifies the secret in a secure secret store.
 - Plaintext database passwords and connection strings must never be stored in this table.
@@ -555,6 +582,7 @@ Stores tenant provisioning workflow information.
 | ProvisioningOperationId | uniqueidentifier | PK |
 | OrganizationId | uniqueidentifier | NOT NULL |
 | OperationType | nvarchar(50) | NOT NULL |
+| IdempotencyKey | nvarchar(100) | NOT NULL, UNIQUE |
 | Status | nvarchar(30) | NOT NULL |
 | AttemptCount | int | NOT NULL |
 | StartedAtUtc | datetime2 | NULL |
@@ -562,6 +590,8 @@ Stores tenant provisioning workflow information.
 | LastError | nvarchar(max) | NULL |
 | CreatedAtUtc | datetime2 | NOT NULL |
 | UpdatedAtUtc | datetime2 | NULL |
+
+Provisioning operations shall use a stable idempotency key. Repeated requests for the same logical operation must return or resume the existing operation rather than create duplicate tenant databases or duplicate initial records. Concurrent workers must claim operations safely so the same operation is not executed concurrently.
 
 Provisioning must be:
 
@@ -625,7 +655,7 @@ Support entitlements are distinct from application feature entitlements and user
 
 ### 10.1 SupportPlans
 
-Stores WorkSphere support packages.
+Stores WorkSphere support packages. Response and resolution targets must be positive when configured. Once a support plan has been referenced by an organization assignment, its target values and meaning are immutable. A changed target requires a new support plan; the old plan and its history remain available for historical SLA calculations.
 
 | Column | Type | Constraints |
 |---|---|---|
@@ -649,6 +679,8 @@ Stores the support plan assigned to an organization.
 | StartDateUtc | datetime2 | NOT NULL |
 | EndDateUtc | datetime2 | NULL |
 | IsActive | bit | NOT NULL |
+
+Effective assignment periods for the same organization must not overlap. The end date, when supplied, must be later than the start date. Concurrent assignment changes must be serialized or protected by an equivalent concurrency-control strategy. An assignment must reference an existing SupportPlan. Once a plan is used by an assignment, its response and resolution targets must not be modified; create a new plan for changed targets. These Support rules are enforced by Support-owned transactional operations.
 
 ### 10.3 SupportAgents
 
@@ -696,12 +728,12 @@ Stores ticket history and communication.
 |---|---|---|
 | SupportTicketUpdateId | uniqueidentifier | PK |
 | SupportTicketId | uniqueidentifier | NOT NULL |
-| UpdatedByType | nvarchar(30) | NOT NULL |
-| UpdatedById | uniqueidentifier | NOT NULL |
+| UpdatedByType | nvarchar(30) | NOT NULL; `OrganizationUser`, `SupportAgent`, or `System` |
+| UpdatedById | uniqueidentifier | NULL for `System`; required otherwise |
 | Message | nvarchar(max) | NOT NULL |
 | CreatedAtUtc | datetime2 | NOT NULL |
 
-Ticket updates belong to the Support module and must reference a ticket owned by that module.
+Ticket updates belong to the Support module and must reference a ticket owned by that module. Enforce author consistency with CHECK constraint `CK_SupportTicketUpdates_UpdatedByType_UpdatedById`: `OrganizationUser` and `SupportAgent` require a non-NULL `UpdatedById`; `System` may use NULL. The Support Module validates non-system author existence, active status, and authorization through the appropriate application contracts. All Version 1 updates are customer-visible; internal-only notes require a future visibility-model change.
 
 ---
 
@@ -727,6 +759,7 @@ Stores significant platform-wide and organization-level activities.
 | Details | nvarchar(max) | NULL |
 | OccurredAtUtc | datetime2 | NOT NULL |
 | CorrelationId | nvarchar(100) | NULL |
+| SourceEventId | uniqueidentifier | NULL; unique when supplied by an outbox event |
 
 **Actor identity rules**
 
@@ -952,11 +985,15 @@ Recommended initial indexes:
 | OrganizationSubscriptions | `(OrganizationId, IsCurrent)` with filtered unique index |
 | FeatureCatalog | UNIQUE `(Code)` |
 | OrganizationFeatureOverrides | `(OrganizationId, FeatureId)` |
-| TenantDatabases | UNIQUE `(OrganizationId)` for the active registration |
+| TenantDatabases | UNIQUE filtered `(OrganizationId)` where `Status = 'Active'` |
 | ProvisioningOperations | `(OrganizationId, CreatedAtUtc)` |
 | SupportTickets | `(OrganizationId, Status, CreatedAtUtc)` |
 | SupportTicketUpdates | `(SupportTicketId, CreatedAtUtc)` |
 | AuditLogs | `(OrganizationId, OccurredAtUtc)` |
+| AuditLogs | `(ActorType, ActorId, OccurredAtUtc)` |
+| AuditLogs | UNIQUE filtered `(SourceEventId)` where `SourceEventId IS NOT NULL` |
+| OrganizationSupportPlans | `(OrganizationId, StartDateUtc, EndDateUtc)` |
+| OutboxMessages | `(ProcessedAtUtc, CreatedAtUtc)` in each module that owns an outbox |
 
 ### Tenant Database
 
@@ -991,9 +1028,9 @@ The following rules are mandatory:
 11. Tenant data must never be queried through another organization's database connection.
 12. Cross-module references must be validated through the owning module's application contract.
 13. Version 1 must not introduce cross-module foreign-key constraints.
-13. All timestamps must be stored in UTC.
-14. Audit records must not contain credentials or secrets.
-15. Soft deletion should be used where historical or audit requirements make permanent deletion inappropriate.
+14. All timestamps must be stored in UTC.
+15. Audit records must not contain credentials or secrets.
+16. Soft deletion or retained historical records should be used where historical or audit requirements make permanent deletion inappropriate.
 
 ---
 
@@ -1105,7 +1142,8 @@ The following are intentionally not included in the initial database implementat
 - Separate physical database for every business module.
 - Cross-tenant reporting through direct tenant database joins.
 - Full event-sourced subscription and entitlement history.
-- Advanced support-agent identity and workforce management.
+- Support-agent authentication-provider selection, session lifecycle, and detailed permission model (these require a separate approved identity and authorization design before Support endpoints are implemented).
+- General platform-administrator identity and authorization (must be designed separately; SupportAgent permissions must not be reused for unrelated platform administration).
 - Complex feature-usage metering and billing.
 - Automatic data deletion on subscription downgrade.
 
@@ -1157,6 +1195,7 @@ The following decisions form the WorkSphere Version 1 database baseline.
 | Tenant provisioning | Automatic during organization registration |
 | Tenant credentials | Secure secret store |
 | Cross-module communication | Explicit application contracts |
+| Reliable cross-module event delivery | Module-owned transactional outbox with idempotent consumers |
 | Cross-module foreign keys | Not permitted in Version 1 |
 | Cross-module database access | Restricted |
 | Tenant operational data | Stored in organization-specific databases |

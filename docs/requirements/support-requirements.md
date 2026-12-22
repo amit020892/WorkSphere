@@ -1,7 +1,7 @@
 # WorkSphere — Support Requirements
 
-**Document Version:** 1.2 
-**Status:** Proposed Update — Pending Review  
+**Document Version:** 1.3  
+**Status:** Approved Version 1 Requirements Baseline  
 **Last Updated:** 22 December 2026  
 **Document Type:** Functional and Non-Functional Requirements
 
@@ -387,10 +387,12 @@ Organization users and authorized support agents shall be able to add updates to
 Each update shall contain:
 
 - Support ticket identifier.
-- Author type.
-- Author identifier.
+- Author type: `OrganizationUser`, `SupportAgent`, or `System`.
+- Author identifier; required for OrganizationUser and SupportAgent, optional only for System.
 - Message.
 - Creation timestamp.
+
+System-generated updates may be recorded with author type `System` and a NULL author identifier. System-generated acknowledgements must never be represented as SupportAgent-authored updates and do not satisfy the response SLA. The database shall enforce the author-type/identifier rule with `CK_SupportTicketUpdates_UpdatedByType_UpdatedById`.
 
 The system shall validate that:
 
@@ -628,7 +630,7 @@ Automated operations shall use the `System` actor type.
 
 The Support Module shall send audit information through the Audit Module's published application contract. It shall not directly create or modify Audit Module database records.
 
-Required audit events must be durably recorded; the application must not silently report a successful operation when its required audit event has been lost. Because separate DbContexts do not automatically share a transaction, the implementation must document and test an explicit reliability strategy before the affected workflows are implemented. Acceptable approaches may include an explicitly shared database transaction where technically appropriate or a transactional outbox owned by the event-producing module. The design must not assume atomicity merely because modules use the same physical database.
+Required audit events must be durably recorded. Version 1 shall use a transactional outbox owned by the event-producing module: the Support business change and its outbox message are committed in the same local transaction. A dispatcher delivers the event through the Audit Module contract and retries failures. Delivery is at-least-once, so the Audit Module shall deduplicate using the stable outbox event identifier (`AuditLogs.SourceEventId`). Support must never write directly to `AuditLogs`. The implementation must test rollback, retry, duplicate delivery, and dispatcher failure scenarios.
 
 Audit records shall not contain secrets or unnecessary sensitive information.
 
@@ -643,6 +645,7 @@ The Support Module shall own:
 - SupportAgents.
 - SupportTickets.
 - SupportTicketUpdates.
+- Support-owned `OutboxMessages` table for durable Support-to-Audit events.
 - SupportDbContext.
 - Support entity configurations.
 - Support database migrations.
