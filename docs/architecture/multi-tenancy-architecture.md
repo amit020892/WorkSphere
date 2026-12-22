@@ -1,8 +1,8 @@
 # WorkSphere — Multi-Tenancy Architecture
 
-**Document Version:** 1.0  
-**Status:** Final — Baseline for Implementation  
-**Last Updated:** 21 December 2026
+**Document Version:** 1.1  
+**Status:** Proposed Update — Pending Review  
+**Last Updated:** 22 December 2026
 
 ---
 
@@ -83,8 +83,8 @@ It manages:
 - Feature entitlements.
 - Tenant database metadata.
 - Tenant provisioning operations.
-- Support plans and tickets.
-- Platform audit records.
+- Support plans, support-agent profiles, tickets, and ticket updates.
+- Platform audit records, including SupportAgent, OrganizationUser, and System actors.
 
 The Control Plane contains the authoritative mapping between an organization and its tenant database.
 
@@ -119,6 +119,8 @@ flowchart TB
         SUB[Subscription Module]
         ENT[Entitlement Module]
         TM[Tenant Management Module]
+        SUP[Support Module]
+        AUD[Audit Module]
         CPDB[(Control Plane Database)]
 
         ID --> CPDB
@@ -126,6 +128,8 @@ flowchart TB
         SUB --> CPDB
         ENT --> CPDB
         TM --> CPDB
+        SUP --> CPDB
+        AUD --> CPDB
     end
 
     API --> ID
@@ -133,6 +137,8 @@ flowchart TB
     API --> SUB
     API --> ENT
     API --> TM
+    API --> SUP
+    API --> AUD
 
     TM --> A[(Organization A Database)]
     TM --> B[(Organization B Database)]
