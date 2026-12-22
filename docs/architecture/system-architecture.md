@@ -192,7 +192,6 @@ Microservices will only be introduced when independent deployment, scaling, or o
 | Tenant Management | Tenant database registration and provisioning | `tenant` |
 | Support | Support plans, support-agent profiles, tickets and updates | `support` |
 | Audit | Append-only platform and organization audit records | `audit` |
-| Audit | Platform and organization audit records | `audit` |
 
 Each module owns:
 
