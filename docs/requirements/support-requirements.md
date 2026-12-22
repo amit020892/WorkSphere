@@ -1,8 +1,8 @@
 # WorkSphere — Support Requirements
 
-**Document Version:** 1.1 
-**Status:** Approved Baseline for Implementation  
-**Last Updated:** 21 December 2026  
+**Document Version:** 1.2 
+**Status:** Proposed Update — Pending Review  
+**Last Updated:** 22 December 2026  
 **Document Type:** Functional and Non-Functional Requirements
 
 ---
@@ -258,13 +258,22 @@ An inactive or nonexistent support agent shall not receive new ticket assignment
 
 ### 6.3 Support Agent Authorization
 
-Support-agent authentication and authorization shall remain separate from organization user authorization.
+Support-agent authentication and authorization shall remain separate from organization-user authentication and authorization.
 
-The initial database design defines SupportAgents but does not yet define a complete support-agent identity and permission model.
+The `SupportAgents` table represents support-personnel profiles; it is not an authentication credential store. The authentication provider, identity-to-profile mapping, session/token lifecycle, and permission storage must be defined in the Support Agent Identity and Authorization Design before implementation.
 
-Before implementation, the application shall establish a secure support-agent authentication mechanism and enforce agent permissions on the backend.
+For Support Module operations, a platform support administrator shall be represented by a SupportAgent identity granted explicit platform-level Support administration permissions. This is a Support-scoped administrative capability; it does not define a general platform-administrator identity for unrelated modules.
 
-The system shall not assume that an organization user's role grants access to support-agent operations.
+The system shall enforce the following rules:
+
+- Organization-user roles must never grant support-agent access.
+- Support-agent permissions must be evaluated on the backend for every protected operation.
+- Inactive support agents must not authenticate or perform protected operations.
+- Support administration permissions must be explicitly granted and must not be inferred from an email address, organization role, or client-supplied claim.
+- Support-agent actions, including support administration actions, shall be audited using the `SupportAgent` actor type.
+- Authentication credentials and tokens shall not be stored in the `SupportAgents` profile table.
+
+The identity design must specify how authentication identities are securely mapped to `SupportAgentId` and how deactivation revokes or blocks existing sessions.
 
 ## 7. Support Ticket Management
 
@@ -354,13 +363,19 @@ Version 1 shall support the following statuses:
 | Resolved | A proposed solution or response has been provided |
 | Closed | The ticket has been formally closed |
 
-The system shall validate permitted status transitions.
+The system shall enforce the following Version 1 status-transition matrix:
 
-A ticket shall not be marked Closed before reaching Resolved.
+| Current status | Permitted next status | Notes |
+|---|---|---|
+| Open | InProgress, Resolved | A support agent may begin work or resolve a ticket that needs no investigation. |
+| InProgress | WaitingForCustomer, Resolved | WaitingForCustomer requires information from the organization. |
+| WaitingForCustomer | InProgress, Resolved | A customer response normally returns the ticket to InProgress. |
+| Resolved | InProgress, Closed | InProgress represents reopening; Closed represents formal closure. |
+| Closed | InProgress | Reopening a closed ticket returns it to active handling. |
 
-A resolved ticket may be reopened when the issue persists or the proposed solution is unsuccessful.
+All other transitions, including transitions to the current status, shall be rejected. A ticket shall not be marked Closed before reaching Resolved. Only an authorized support agent may close a ticket. Reopening permissions shall follow the authorization rules for organization users and support agents.
 
-The ticket's ClosedAtUtc value shall be populated when it is closed and cleared or appropriately updated when the ticket is reopened.
+When a ticket is closed, `ClosedAtUtc` shall be populated. When it is reopened, `ClosedAtUtc` shall be cleared. The status change and timestamp update must be handled as one consistent Support operation.
 
 ## 8. Ticket Communication and History
 
@@ -433,7 +448,7 @@ Each support plan shall define a response-time target in hours.
 
 The response-time target represents the maximum expected elapsed time between ticket creation and the first meaningful response from an authorized support agent.
 
-An automatic ticket-creation acknowledgement shall not count as the first meaningful support response.
+An automatic ticket-creation acknowledgement shall not count as the first meaningful support response. For Version 1, the first meaningful response is the earliest `SupportTicketUpdate` authored by an active, authenticated, authorized SupportAgent after ticket creation. Automated system messages and acknowledgements must not be recorded as SupportAgent-authored updates and must not satisfy the response SLA.
 
 ### 9.2 Resolution-Time Target
 
@@ -456,6 +471,7 @@ The following rules shall apply:
 5. The response-time measurement shall run from ticket creation until the first meaningful response from an authorized support agent.
 6. The resolution-time measurement, when a resolution target is configured, shall run from ticket creation until the ticket's first transition to `Resolved`.
 7. An automatic ticket-creation acknowledgement shall not count as a meaningful support-agent response.
+8. For Version 1, the first meaningful response is the earliest customer-visible `SupportTicketUpdate` authored by an active, authenticated, authorized SupportAgent after ticket creation. System-generated acknowledgements do not qualify.
 
 The system shall identify the first meaningful support-agent response from ticket communication history and the first transition to `Resolved` from Audit Module status-change records.
 
@@ -552,7 +568,9 @@ Support-agent access shall be distinct from organization user permissions.
 
 ### 11.3 Platform Administration
 
-Authorized WorkSphere platform administrators shall be able to:
+For Support Module scope, a WorkSphere platform support administrator is a SupportAgent identity with explicit Support administration permissions. This is not an organization role and does not imply access to unrelated platform modules.
+
+Authorized WorkSphere platform support administrators shall be able to:
 
 - Manage support plans.
 - Assign support plans to organizations.
@@ -777,6 +795,7 @@ The initial implementation assumes:
 - Every organization has at most one effective support plan at a time.
 - Support plans are managed centrally by WorkSphere.
 - Support agents are WorkSphere personnel.
+- Support Module administrators are SupportAgents with explicitly granted Support administration permissions.
 - Support tickets are stored centrally.
 - Ticket updates are customer-visible.
 - Response and resolution targets use elapsed hours.
@@ -809,4 +828,4 @@ Any future enhancement that requires additional data structures shall be reflect
 
 **End of Document**
 
-**Version 1.1 — Approved Baseline for Implementation**
+**Version 1.2 — Proposed Update Pending Review**
