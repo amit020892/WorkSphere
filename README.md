@@ -343,6 +343,7 @@ The `docs/` directory contains the project's architecture and requirements docum
 
 | Document | Description |
 |---|---|
+| [Software Requirements Specification](docs/requirements/software-requirements.md) | Overall functional and non-functional requirements (Draft) |
 | [Subscription Requirements](docs/requirements/subscription-requirements.md) | Subscription and feature entitlement requirements |
 | [Support Requirements](docs/requirements/support-requirements.md) | Support plans, ticket management and SLA requirements |
 
