@@ -152,7 +152,7 @@ public interface IFeatureEntitlementService
 
 Similarly, authorization decisions should be requested through an authorization contract rather than by directly querying role tables.
 
-Cross-module workflows must be coordinated explicitly. Use an outbox or other reliable messaging mechanism when a workflow requires durable event delivery.
+Cross-module workflows must be coordinated explicitly. Use an outbox or other reliable messaging mechanism when a workflow requires durable event delivery. Separate DbContexts do not automatically share a transaction, even when they use the same physical database. Before implementing a workflow that must update one module and audit that change in another, document the transaction or outbox strategy. Do not add an outbox table to a module's schema without assigning explicit ownership and updating this design.
 
 ## 4. Control Plane Database
 
