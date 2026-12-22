@@ -200,9 +200,10 @@ The system shall enforce the following rules:
 1. An organization can have historical support plan assignments.
 2. An organization shall have no more than one effective active support plan at a time.
 3. The assigned support plan must exist and be active when the assignment is created.
-4. The assignment shall have a valid start and end date.
-5. Expired assignments shall not be treated as active.
-6. Changes to support plan assignments shall be auditable.
+4. The assignment shall have a valid start and end date; the end date, when supplied, must be later than the start date.
+5. Effective assignment periods for the same organization must not overlap. Concurrent assignment changes must be serialized or protected by an equivalent concurrency-control strategy so two overlapping assignments cannot both become effective.
+6. Expired assignments shall not be treated as active.
+7. Changes to support plan assignments shall be auditable.
 
 The Support Module shall validate organization references through the Identity Module contract.
 
@@ -626,6 +627,8 @@ Organization-user actions shall be recorded using the `OrganizationUser` actor t
 Automated operations shall use the `System` actor type.
 
 The Support Module shall send audit information through the Audit Module's published application contract. It shall not directly create or modify Audit Module database records.
+
+Required audit events must be durably recorded; the application must not silently report a successful operation when its required audit event has been lost. Because separate DbContexts do not automatically share a transaction, the implementation must document and test an explicit reliability strategy before the affected workflows are implemented. Acceptable approaches may include an explicitly shared database transaction where technically appropriate or a transactional outbox owned by the event-producing module. The design must not assume atomicity merely because modules use the same physical database.
 
 Audit records shall not contain secrets or unnecessary sensitive information.
 
