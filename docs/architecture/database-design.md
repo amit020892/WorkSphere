@@ -1,8 +1,8 @@
 # WorkSphere — Database Design
 
-**Document Version:** 3.1  
-**Status:** Approved Baseline for Implementation  
-**Last Updated:** 21 December 2026
+**Document Version:** 3.2  
+**Status:** Proposed Update — Pending Review  
+**Last Updated:** 22 December 2026
 
 ---
 
@@ -128,6 +128,7 @@ The following rules are mandatory:
 6. Each module owns its EF Core `DbContext`, entity configurations, and migrations.
 7. Database schemas must reflect module ownership.
 8. Shared infrastructure must not become a shared business-data access layer.
+9. Version 1 must not introduce foreign keys across independently owned modules. Cross-module references must be validated through application contracts. Any future exception requires an ADR and approval before implementation.
 
 Separate `DbContext` instances alone do not guarantee loose coupling. Project references, code visibility, database permissions, and architecture tests must also enforce these boundaries.
 
@@ -661,7 +662,9 @@ Stores WorkSphere support-agent information.
 | IsActive | bit | NOT NULL |
 | CreatedAtUtc | datetime2 | NOT NULL |
 
-Support-agent authentication and authorization may be integrated with a separate platform identity model when the support application is implemented. Do not assume organization user roles are support-agent roles.
+`SupportAgents` stores the Support Module's support-personnel profile; it does not store passwords, access tokens, or other authentication credentials. Support-agent authentication and permission assignment are intentionally not defined by this table and must be approved in the Support Agent Identity and Authorization Design before implementation. Organization-user roles must never grant support-agent access.
+
+For Support Module administration, a platform support administrator is a SupportAgent identity granted explicit platform-level Support administration permissions. This definition is limited to Support operations and does not define a general-purpose platform administrator identity for unrelated modules. Authentication-provider subject mapping and any required schema change must be decided before implementation.
 
 ### 10.4 SupportTickets
 
@@ -749,6 +752,8 @@ The constraint shall be named:
 `CK_AuditLogs_ActorType_ActorId`
 
 The Audit Module shall additionally validate the existence and validity of non-system actor references through the appropriate application contracts. The database shall not introduce cross-module foreign keys for these references.
+
+For Support operations, platform support administrators are represented by SupportAgent identities with the required Support administration permissions. They therefore use the `SupportAgent` actor type. A separate platform-administrator actor type is not introduced in Version 1.
 
 Version 1 shall support:
 
@@ -915,7 +920,7 @@ Examples:
 - ProjectMembers reference Users.
 - Tasks reference project and user identifiers.
 
-Where a cross-module database constraint is particularly valuable, it must be explicitly documented as an exception and must not create a hidden dependency that prevents independent module migrations.
+Version 1 does not permit cross-module foreign-key constraints. This includes references between Identity and Authorization tables and references from Support or Audit to Identity or Support tables. The owning module validates these logical references through explicit application contracts. A future exception requires an ADR and an explicit review of migration coupling, ownership, and operational consequences.
 
 ### 13.3 Why Avoid Unrestricted Cross-Module Foreign Keys?
 
@@ -985,6 +990,7 @@ The following rules are mandatory:
 10. Database credentials are stored in a secure secret manager.
 11. Tenant data must never be queried through another organization's database connection.
 12. Cross-module references must be validated through the owning module's application contract.
+13. Version 1 must not introduce cross-module foreign-key constraints.
 13. All timestamps must be stored in UTC.
 14. Audit records must not contain credentials or secrets.
 15. Soft deletion should be used where historical or audit requirements make permanent deletion inappropriate.
@@ -1151,6 +1157,7 @@ The following decisions form the WorkSphere Version 1 database baseline.
 | Tenant provisioning | Automatic during organization registration |
 | Tenant credentials | Secure secret store |
 | Cross-module communication | Explicit application contracts |
+| Cross-module foreign keys | Not permitted in Version 1 |
 | Cross-module database access | Restricted |
 | Tenant operational data | Stored in organization-specific databases |
 | Migration ownership | Per module |
