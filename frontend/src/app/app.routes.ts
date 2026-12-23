@@ -2,11 +2,13 @@ import { Routes } from '@angular/router';
 import { DashboardPageComponent } from './pages/dashboard-page.component';
 import { ProjectsPageComponent } from './pages/projects-page.component';
 import { TasksPageComponent } from './pages/tasks-page.component';
+import { TeamPageComponent } from './pages/team-page.component';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'dashboard', component: DashboardPageComponent, title: 'Overview · WorkSphere' },
   { path: 'projects', component: ProjectsPageComponent, title: 'Projects · WorkSphere' },
   { path: 'tasks', component: TasksPageComponent, title: 'Tasks · WorkSphere' },
+  { path: 'team', component: TeamPageComponent, title: 'Team · WorkSphere' },
   { path: '**', redirectTo: 'dashboard' }
 ];
