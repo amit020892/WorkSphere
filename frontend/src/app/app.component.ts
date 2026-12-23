@@ -23,7 +23,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           <a routerLink="/settings" routerLinkActive="active"><span class="nav-icon">⚙</span><span>Settings</span></a>
         </nav>
         <div class="sidebar-bottom">
-          <div class="help-card"><span class="help-icon">✦</span><strong>Need a hand?</strong><p>Visit the help center for tips and guidance.</p><a href="https://docs.worksphere.example" target="_blank" rel="noopener">Explore help <span>↗</span></a></div>
+          <div class="help-card"><span class="help-icon">✦</span><strong>Need a hand?</strong><p>Visit the help center for tips and guidance.</p><a href="https://github.com/amit020892/WorkSphere/tree/main/docs" target="_blank" rel="noopener">Explore help <span>↗</span></a></div>
           <div class="user-profile"><span class="user-avatar">AK</span><span class="user-copy"><strong>Amit Kumar</strong><small>Workspace admin</small></span><span class="more">···</span></div>
         </div>
       </aside>
