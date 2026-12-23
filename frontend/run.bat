@@ -30,7 +30,8 @@ if not exist "package.json" (
 
 if not exist "node_modules" (
     echo Installing frontend dependencies...
-    call npm install
+    REM Install locally without changing package.json or package-lock.json.
+    call npm install --no-save --package-lock=false
     if errorlevel 1 (
         echo ERROR: npm install failed.
         exit /b 1
