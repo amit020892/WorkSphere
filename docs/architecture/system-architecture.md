@@ -1,8 +1,8 @@
 # WorkSphere — System Architecture
 
-**Document Version:** 2.2  
+**Document Version:** 2.3  
 **Status:** Approved Version 1 Baseline  
-**Last Updated:** 22 December 2026
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -85,7 +85,7 @@ Responsibilities include:
 - Tenant database registry.
 - Tenant provisioning operations.
 - Support plans, support-agent profiles, support tickets, and ticket communication.
-- Support-agent authentication and Support-specific administration authorization, kept separate from organization-user roles.
+- Support-agent authentication and Support-specific administration authorization, kept separate from organization-user roles. Platform Administrator identity and authorization, kept separate from Support and organization identities.
 - Platform auditing and administration.
 
 The Control Plane uses one shared SQL Server database.
@@ -123,6 +123,8 @@ flowchart TB
         ENT[Entitlement Module]
         TM[Tenant Management Module]
         SUP[Support Module]
+        SUPID[SupportIdentity Module]
+        PA[Platform Administration Module]
         AUD[Audit Module]
 
         CDB[(Control Plane Database)]
@@ -133,6 +135,8 @@ flowchart TB
         ENT --> CDB
         TM --> CDB
         SUP --> CDB
+        SUPID --> CDB
+        PA --> CDB
         AUD --> CDB
     end
 
@@ -142,6 +146,8 @@ flowchart TB
     API --> ENT
     API --> TM
     API --> SUP
+    API --> SUPID
+    API --> PA
     API --> AUD
 
     TM --> T1[(Organization A Database)]

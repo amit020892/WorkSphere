@@ -352,6 +352,8 @@ The `docs/` directory contains the project's architecture and requirements docum
 | Document | Description |
 |---|---|
 | [Support Agent Identity and Authorization Design](docs/architecture/support-agent-identity-and-authorization.md) | Support Agent authentication, MFA, sessions, RBAC, recovery and security boundaries — design approval pending |
+| [Platform Administrator Identity and Authorization Design](docs/architecture/platform-administrator-identity-and-authorization.md) | Privileged platform workforce identity, administration roles, MFA, approvals and emergency access — design approval pending |
+| [Frontend Architecture and Delivery Plan](docs/implementation/frontend-architecture-and-delivery-plan.md) | Angular-first implementation sequence, shell, routes, UI foundations and mock-data delivery |
 | [Security Operations and Assurance](docs/security/security-operations-and-assurance.md) | Incident response, evidence, SIEM, automation, vulnerability management and independent assessment decisions |
 | [Vulnerability Disclosure and Researcher Policy](docs/security/vulnerability-disclosure-and-researcher-policy.md) | Research scope, anonymous reporting, triage, coordinated disclosure and report retention — publication approval pending |
 | [Security Design Decision Register](docs/security/security-design-decision-register.md) | Consolidated record of accepted decisions from Steps 1–130 |
@@ -397,7 +399,7 @@ The roadmap may be refined as implementation reveals additional dependencies. St
 
 WorkSphere is currently under development.
 
-Application setup and execution instructions will be added after the frontend and backend project foundations are established.
+Frontend setup instructions will be added with the initial Angular scaffold. Backend setup will follow its implementation phase.
 
 For now, you can explore the architecture and requirements documentation through the links in the [Project Documentation](#project-documentation) section.
 
@@ -408,8 +410,8 @@ For now, you can explore the architecture and requirements documentation through
 Current development priorities:
 
 - Establishing implementation boundaries.
-- Designing support-agent authentication and authorization.
-- Preparing the Support Module implementation structure.
+- Completing platform identity and authorization design.
+- Establishing the Angular frontend foundation and initial user interface.
 - Translating approved requirements into testable implementation tasks.
 
 No production deployment or completed application functionality is claimed at this stage.

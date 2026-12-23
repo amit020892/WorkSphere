@@ -1,8 +1,8 @@
 # WorkSphere — Support Requirements
 
-**Document Version:** 1.3  
+**Document Version:** 1.4  
 **Status:** Approved Version 1 Requirements Baseline  
-**Last Updated:** 22 December 2026  
+**Last Updated:** 23 December 2026  
 **Document Type:** Functional and Non-Functional Requirements
 
 ---
@@ -183,7 +183,7 @@ The system shall preserve existing support assignment history.
 
 ### 5.1 Support Plan Assignment
 
-An authorized WorkSphere platform administrator shall be able to assign a support plan to an organization.
+An authorized Support Administrator shall be able to assign a support plan to an organization.
 
 The assignment shall maintain:
 
@@ -229,7 +229,7 @@ If an organization does not have a valid support-plan assignment:
 1. The system shall not accept a new support ticket.
 2. The API shall return a clear error explaining that support-plan configuration is unavailable.
 3. The system shall record the failure for operational investigation.
-4. An authorized WorkSphere platform administrator shall be able to assign or restore an appropriate support plan.
+4. An authorized Support Administrator shall be able to assign or restore an appropriate support plan.
 
 The system shall not invent response-time or resolution-time targets.
 
@@ -263,7 +263,7 @@ Support-agent authentication and authorization shall remain separate from organi
 
 The `SupportAgents` table represents support-personnel profiles; it is not an authentication credential store. The authentication provider, identity-to-profile mapping, session/token lifecycle, and permission storage must be defined in the Support Agent Identity and Authorization Design before implementation.
 
-For Support Module operations, a platform support administrator shall be represented by a SupportAgent identity granted explicit platform-level Support administration permissions. This is a Support-scoped administrative capability; it does not define a general platform-administrator identity for unrelated modules.
+For Support Module operations, a Support Administrator shall be represented by a SupportAgent identity granted explicit platform-level Support administration permissions. This is a Support-scoped administrative capability; it does not define a general platform-administrator identity for unrelated modules.
 
 The system shall enforce the following rules:
 
@@ -571,9 +571,9 @@ Support-agent access shall be distinct from organization user permissions.
 
 ### 11.3 Platform Administration
 
-For Support Module scope, a WorkSphere platform support administrator is a SupportAgent identity with explicit Support administration permissions. This is not an organization role and does not imply access to unrelated platform modules.
+For Support Module scope, a Support Administrator is a SupportAgent identity with explicit Support administration permissions. This is not an organization role and does not imply access to unrelated platform modules.
 
-Authorized WorkSphere platform support administrators shall be able to:
+Authorized Support Administrators shall be able to:
 
 - Manage support plans.
 - Assign support plans to organizations.
