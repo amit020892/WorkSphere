@@ -15,7 +15,7 @@ interface WorkItem {
   imports: [FormsModule],
   template: `
     <div class="heading">
-      <div><p class="eyebrow">DELIVERY MANAGEMENT</p><h1>{{context === 'team' ? 'Team structure' : projectTitle}}</h1><p>{{context === 'team' ? 'Explore the team structure and reporting lines.' : 'Project work, ownership and delivery details.'}}</p></div>
+      <div><p class="eyebrow">DELIVERY MANAGEMENT</p><h1>{{context === 'team' ? 'Team structure' : (projectTitle ? 'Work items' : 'Project hierarchy')}}</h1><p>{{context === 'team' ? 'Explore the team structure and reporting lines.' : 'Manage the work and delivery details for this project.'}}</p></div>
       <button class="primary" type="button" (click)="showCreate = !showCreate">{{showCreate ? 'Close' : '+ Add work item'}}</button>
     </div>
     <div class="stats">
@@ -43,7 +43,7 @@ interface WorkItem {
 
     @if (view === 'tree') {
       <section class="panel">
-        <div class="panel-head"><div><h2>{{context === 'team' ? 'Team structure' : projectTitle}}</h2><p>{{context === 'team' ? 'See how work is distributed across owners.' : 'Break down this project into epics, features, backlog items and delivery tasks.'}} Drag an item onto another to change its parent.</p></div><span class="demo">DEMO DATA</span></div>
+        <div class="panel-head"><div><h2>{{context === 'team' ? 'Team structure' : (projectTitle ? 'Work items' : 'Project hierarchy')}}</h2><p>{{context === 'team' ? 'See how work is distributed across owners.' : 'Break down this project into epics, features, backlog items and delivery tasks.'}} Drag an item onto another to change its parent.</p></div><span class="demo">DEMO DATA</span></div>
         <div class="tree-head"><span>WORK ITEM</span><span>ASSIGNEE</span><span>STATUS</span><span>PRIORITY</span><span>ACTIONS</span></div>
         @for (row of visibleItems; track row.item.id) {
           <div class="tree-row" [class.drop-target]="dropTargetId === row.item.id"
