@@ -58,7 +58,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
       <main class="main-area">
         <header class="topbar">
-          <div class="breadcrumb"><span>Workspace</span><span class="slash">/</span><strong>Overview</strong></div>
+          <div class="breadcrumb"><span>Workspace</span><span class="slash">/</span><strong>Overview</strong><span class="demo-chip">DEMO DATA</span></div>
           <div class="topbar-actions">
             <button class="icon-button" type="button" aria-label="Search">⌕</button>
             <button class="icon-button notification" type="button" aria-label="Notifications">♧<i></i></button>

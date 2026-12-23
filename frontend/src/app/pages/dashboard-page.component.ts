@@ -5,7 +5,7 @@ import { Component } from '@angular/core';
   selector: 'ws-dashboard-page',
   template: `
     <div class="page-heading">
-      <div><p class="eyebrow">TUESDAY, 23 DECEMBER 2026</p><h1>Good morning, Amit <span>✦</span></h1><p class="subtitle">Here's what's happening across your workspace today.</p></div>
+      <div><p class="eyebrow">WEDNESDAY, 23 DECEMBER 2026</p><h1>Good morning, Amit <span>✦</span></h1><p class="subtitle">Here's what's happening across your workspace today.</p></div>
       <button class="primary-button" type="button"><span>＋</span> Create new</button>
     </div>
 
