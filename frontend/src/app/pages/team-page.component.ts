@@ -14,7 +14,7 @@ type MemberStatus = 'Active' | 'Invited' | 'Suspended';
       <div class="heading-actions"><button class="secondary" type="button" (click)="showHierarchy=!showHierarchy">{{showHierarchy ? 'Hide' : '⌘ View'}} team work</button><button class="primary" type="button" (click)="showInvite = !showInvite">{{ showInvite ? 'Close' : '＋ Invite member' }}</button></div>
     </div>
 
-    @if (showHierarchy) { <section class="embedded-hierarchy"><ws-work-items-page /></section> }
+    @if (showHierarchy) { <section class="embedded-hierarchy"><ws-work-items-page [context]="'team'" /></section> }
 
     @if (showInvite) {
       <section class="invite-panel">
