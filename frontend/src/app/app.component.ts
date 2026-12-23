@@ -15,7 +15,6 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
           <a routerLink="/dashboard" routerLinkActive="active"><span class="nav-icon">⌂</span><span>Overview</span></a>
           <a routerLink="/projects" routerLinkActive="active"><span class="nav-icon">▦</span><span>Projects</span><span class="nav-count">8</span></a>
           <a routerLink="/tasks" routerLinkActive="active"><span class="nav-icon">☷</span><span>My tasks</span><span class="nav-count">12</span></a>
-          <a routerLink="/work-items" routerLinkActive="active"><span class="nav-icon">⌘</span><span>Work hierarchy</span></a>
           <a routerLink="/team" routerLinkActive="active"><span class="nav-icon">♧</span><span>Team</span></a>
         </nav>
         <p class="nav-label second-label">MANAGE</p>
