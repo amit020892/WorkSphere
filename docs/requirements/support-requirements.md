@@ -142,7 +142,7 @@ The two must not be treated as interchangeable.
 
 ### 4.1 Support Plan Administration
 
-Authorized WorkSphere platform administrators shall be able to:
+Authorized Support Administrators shall be able to:
 
 - Create support plans.
 - View support plans.
@@ -239,7 +239,7 @@ Existing support tickets and their communication history shall remain accessible
 
 ### 6.1 Support Agent Administration
 
-Authorized WorkSphere platform administrators shall be able to:
+Authorized Support Administrators shall be able to:
 
 - Create support-agent records.
 - View support-agent records.
