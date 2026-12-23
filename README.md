@@ -347,6 +347,15 @@ The `docs/` directory contains the project's architecture and requirements docum
 | [Subscription Requirements](docs/requirements/subscription-requirements.md) | Subscription and feature entitlement requirements — platform-admin identity prerequisite noted |
 | [Support Requirements](docs/requirements/support-requirements.md) | Support plans, ticket management and SLA requirements — Version 1 baseline |
 
+### Security Design
+
+| Document | Description |
+|---|---|
+| [Support Agent Identity and Authorization Design](docs/architecture/support-agent-identity-and-authorization.md) | Support Agent authentication, MFA, sessions, RBAC, recovery and security boundaries — design approval pending |
+| [Security Operations and Assurance](docs/security/security-operations-and-assurance.md) | Incident response, evidence, SIEM, automation, vulnerability management and independent assessment decisions |
+| [Vulnerability Disclosure and Researcher Policy](docs/security/vulnerability-disclosure-and-researcher-policy.md) | Research scope, anonymous reporting, triage, coordinated disclosure and report retention — publication approval pending |
+| [Security Design Decision Register](docs/security/security-design-decision-register.md) | Consolidated record of accepted decisions from Steps 1–130 |
+
 ### Implementation
 
 | Document | Description |
