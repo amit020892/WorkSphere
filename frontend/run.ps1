@@ -25,7 +25,8 @@ Push-Location $frontendPath
 try {
     if (-not $SkipInstall -and -not (Test-Path 'node_modules')) {
         Write-Host 'Installing frontend dependencies...' -ForegroundColor Cyan
-        npm install
+        # Install locally without changing package.json or package-lock.json.
+        npm install --no-save --package-lock=false
         if ($LASTEXITCODE -ne 0) {
             throw "npm install failed with exit code $LASTEXITCODE."
         }
