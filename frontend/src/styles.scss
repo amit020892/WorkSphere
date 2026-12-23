@@ -11,7 +11,14 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 :root {
   --motion-fast: 160ms;
   --motion-medium: 240ms;
-  --motion-ease: cubic-bezier(.2,.75,.25,1);\n  --ws-primary: #6558d9;\n  --ws-primary-dark: #5145c4;\n  --ws-ink: #252640;\n  --ws-muted: #85879f;\n  --ws-canvas: #f4f5fb;\n  --ws-border: #e9eaf3;\n  --ws-surface: #ffffff;
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --ws-primary: #6558d9;
+  --ws-primary-dark: #5145c4;
+  --ws-ink: #252640;
+  --ws-muted: #85879f;
+  --ws-canvas: #f4f5fb;
+  --ws-border: #e9eaf3;
+  --ws-surface: #ffffff;
 }
 @keyframes ws-page-enter {
   from { opacity: 0; transform: translateY(9px); }
