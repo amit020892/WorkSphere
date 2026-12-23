@@ -95,9 +95,9 @@ interface WorkItem {
         </div>
         @if (importError) { <p class="error">{{importError}}</p> }
         @if (importRows.length) {
-          <div class="preview-head"><div><h3>Import preview</h3><p>{{importRows.length}} candidate rows found. Nothing is added until you confirm.</p></div><button type="button" class="primary" (click)="confirmImport()">Add {{importRows.length}} items to demo</button></div>
-          <div class="preview-table"><table><thead><tr><th>TYPE</th><th>TITLE</th><th>PARENT KEY</th><th>STATUS</th><th>PRIORITY</th></tr></thead><tbody>
-            @for (row of importRows; track $index) { <tr><td>{{row.type}}</td><td>{{row.title}}</td><td>{{row.parentExternalKey || '—'}}</td><td>{{row.status}}</td><td>{{row.priority}}</td></tr> }
+          <div class="preview-head"><div><h3>Import preview</h3><p>{{importRows.length}} candidate rows found · {{importErrorCount}} validation issues. Nothing is added until you confirm.</p></div><button type="button" class="primary" [disabled]="importErrorCount > 0" (click)="confirmImport()">Add {{importRows.length}} items to demo</button></div>
+          <div class="preview-table"><table><thead><tr><th>TYPE</th><th>TITLE</th><th>PARENT KEY</th><th>STATUS</th><th>PRIORITY</th><th>VALIDATION</th></tr></thead><tbody>
+            @for (row of importRows; track $index) { <tr><td>{{row.type}}</td><td>{{row.title}}</td><td>{{row.parentExternalKey || '—'}}</td><td>{{row.status}}</td><td>{{row.priority}}</td><td>{{row.errors.length ? row.errors.join('; ') : 'Ready'}}</td></tr> }
           </tbody></table></div>
         }
         <div class="format-note"><strong>Template columns</strong><p>ExternalKey, ParentExternalKey, Type, Title, Description, Status, Priority, AssigneeEmail, StartDate, DueDate, Estimate, AcceptanceCriteria, Tags.</p></div>
@@ -119,7 +119,8 @@ export class WorkItemsPageComponent {
   newAssignee = '';
   draggedId: number | null = null;
   dropTargetId: number | null = null;
-  importRows: Array<{externalKey:string;parentExternalKey:string;type:ItemType;title:string;status:ItemStatus;priority:'Low'|'Medium'|'High';assignee:string}> = [];
+  importRows: Array<{externalKey:string;parentExternalKey:string;type:ItemType;title:string;status:ItemStatus;priority:'Low'|'Medium'|'High';assignee:string;errors:string[]}> = [];
+  get importErrorCount(){return this.importRows.reduce((total,row)=>total+row.errors.length,0);}
   importError = '';
   readonly statuses: ItemStatus[] = ['To do','In progress','In review','Done'];
   items: WorkItem[] = [
@@ -180,17 +181,43 @@ export class WorkItemsPageComponent {
       const headers=this.parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
       if(titleIndex<0||typeIndex<0)throw new Error('Required columns are missing. Include at least Type and Title.');
       const get=(cells:string[],name:string,fallback='')=>{const i=headers.indexOf(name.toLowerCase());return i>=0?(cells[i]??fallback).trim():fallback;};
+      const validTypes:ItemType[]=['Epic','Feature','PBI','Task','Subtask','Bug','Milestone'];
+      const validStatuses:ItemStatus[]=['To do','In progress','In review','Done'];
+      const validPriorities=['Low','Medium','High'] as const;
       this.importRows=lines.slice(1).map((line,index)=>{
-        const c=this.parseCsvLine(line);const rawType=get(c,'type','Task');const validTypes:ItemType[]=['Epic','Feature','PBI','Task','Subtask','Bug','Milestone'];
-        const rawStatus=get(c,'status','To do');const validStatuses:ItemStatus[]=['To do','In progress','In review','Done'];
-        const rawPriority=get(c,'priority','Medium');
-        return {externalKey:get(c,'externalkey',String(index+1)),parentExternalKey:get(c,'parentexternalkey'),type:validTypes.includes(rawType as ItemType)?rawType as ItemType:'Task',title:get(c,'title'),status:validStatuses.includes(rawStatus as ItemStatus)?rawStatus as ItemStatus:'To do',priority:(['Low','Medium','High'].includes(rawPriority)?rawPriority:'Medium') as 'Low'|'Medium'|'High',assignee:get(c,'assigneeemail')};
-      }).filter(x=>x.title.length>0);
+        const c=this.parseCsvLine(line);
+        const rawType=get(c,'type','Task');const rawStatus=get(c,'status','To do');const rawPriority=get(c,'priority','Medium');
+        const type=validTypes.includes(rawType as ItemType)?rawType as ItemType:'Task';
+        const status=validStatuses.includes(rawStatus as ItemStatus)?rawStatus as ItemStatus:'To do';
+        const priority=(validPriorities as readonly string[]).includes(rawPriority)?rawPriority as 'Low'|'Medium'|'High':'Medium';
+        const errors:string[]=[];
+        const title=get(c,'title');const externalKey=get(c,'externalkey',String(index+1));const parentExternalKey=get(c,'parentexternalkey');
+        if(!title)errors.push('Title is required');
+        if(!validTypes.includes(rawType as ItemType))errors.push('Unknown work item type');
+        if(get(c,'status')&&!validStatuses.includes(rawStatus as ItemStatus))errors.push('Unknown status');
+        if(get(c,'priority')&&!(validPriorities as readonly string[]).includes(rawPriority))errors.push('Unknown priority');
+        return {externalKey,parentExternalKey,type,title,status,priority,assignee:get(c,'assigneeemail'),errors};
+      }).filter(x=>x.title.length>0||x.errors.length>0);
       if(!this.importRows.length)throw new Error('No rows with a Title value were found.');
+      const keyCounts=new Map<string,number>();
+      for(const row of this.importRows)keyCounts.set(row.externalKey,(keyCounts.get(row.externalKey)||0)+1);
+      const keys=new Set(this.importRows.map(row=>row.externalKey));
+      for(const row of this.importRows){
+        if(!row.externalKey)row.errors.push('ExternalKey is required');
+        if((keyCounts.get(row.externalKey)||0)>1)row.errors.push('ExternalKey must be unique');
+        if(row.parentExternalKey&&!keys.has(row.parentExternalKey))row.errors.push('ParentExternalKey does not match an imported row');
+        if(row.parentExternalKey===row.externalKey)row.errors.push('An item cannot be its own parent');
+        const parent=this.importRows.find(candidate=>candidate.externalKey===row.parentExternalKey);
+        if(parent){
+          const allowed:Record<ItemType,ItemType[]>={Epic:[],Feature:['Epic'],PBI:['Epic','Feature'],Task:['Epic','Feature','PBI'],Subtask:['Task'],Bug:['Epic','Feature','PBI','Task'],Milestone:['Epic']};
+          if(!allowed[row.type].includes(parent.type))row.errors.push(parent.type+' cannot be the parent of '+row.type);
+        }
+      }
     }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];}
   }
   parseCsvLine(line:string):string[]{const result:string[]=[];let value='';let quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){result.push(value);value='';}else value+=ch;}result.push(value);return result;}
   confirmImport(){
+    if(this.importErrorCount>0){this.importError='Resolve all validation issues before importing.';return;}
     const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:null,type:row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}
     for(const row of this.importRows){const id=keyMap.get(row.externalKey);const parentId=keyMap.get(row.parentExternalKey);const item=this.items.find(x=>x.id===id);if(item&&parentId&&parentId!==id)item.parentId=parentId;}
     const count=this.importRows.length;this.importRows=[];this.view='tree';this.notice=count+' work items added to the local demo. Parent links were resolved within the imported file.';
