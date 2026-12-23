@@ -1,0 +1,202 @@
+import { Component } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+type ItemType = 'Epic' | 'Feature' | 'PBI' | 'Task' | 'Subtask' | 'Bug' | 'Milestone';
+type ItemStatus = 'To do' | 'In progress' | 'In review' | 'Done';
+interface WorkItem {
+  id: number; parentId: number | null; type: ItemType; title: string;
+  status: ItemStatus; priority: 'Low' | 'Medium' | 'High'; assignee: string;
+  expanded?: boolean;
+}
+
+@Component({
+  selector: 'ws-work-items-page',
+  standalone: true,
+  imports: [FormsModule],
+  template: `
+    <div class="heading">
+      <div><p class="eyebrow">DELIVERY MANAGEMENT</p><h1>Work items</h1><p>Plan work from the project goal down to the smallest deliverable.</p></div>
+      <button class="primary" type="button" (click)="showCreate = !showCreate">{{showCreate ? 'Close' : '+ Add work item'}}</button>
+    </div>
+    <div class="stats">
+      <div><strong>{{items.length}}</strong><span>Work items</span></div>
+      <div><strong>{{count('In progress')}}</strong><span>In progress</span></div>
+      <div><strong>{{count('Done')}}</strong><span>Completed</span></div>
+      <div><strong>{{rootItems.length}}</strong><span>Top-level items</span></div>
+    </div>
+    @if (notice) { <p class="notice" role="status">{{notice}}</p> }
+    <div class="tabs" role="tablist">
+      <button type="button" [class.selected]="view === 'tree'" (click)="view='tree'">Hierarchy</button>
+      <button type="button" [class.selected]="view === 'board'" (click)="view='board'">Board</button>
+      <button type="button" [class.selected]="view === 'import'" (click)="view='import'">Import & templates</button>
+    </div>
+
+    @if (showCreate) {
+      <form class="create-panel" (submit)="addItem($event)">
+        <label>Work item title<input name="title" [(ngModel)]="newTitle" required placeholder="Describe the work"></label>
+        <label>Type<select name="type" [(ngModel)]="newType"><option>Epic</option><option>Feature</option><option>PBI</option><option>Task</option><option>Subtask</option><option>Bug</option><option>Milestone</option></select></label>
+        <label>Parent<select name="parent" [(ngModel)]="newParent"><option value="">Top level</option>@for (item of items; track item.id) { <option [value]="item.id">{{item.type}} · {{item.title}}</option> }</select></label>
+        <label>Assignee<input name="assignee" [(ngModel)]="newAssignee" placeholder="Name or email"></label>
+        <button class="primary" type="submit">Create item</button>
+      </form>
+    }
+
+    @if (view === 'tree') {
+      <section class="panel">
+        <div class="panel-head"><div><h2>Project hierarchy</h2><p>Drag an item onto another item to make it a child. Use the arrows to expand or collapse.</p></div><span class="demo">DEMO DATA</span></div>
+        <div class="tree-head"><span>WORK ITEM</span><span>ASSIGNEE</span><span>STATUS</span><span>PRIORITY</span><span>ACTIONS</span></div>
+        @for (row of visibleItems; track row.item.id) {
+          <div class="tree-row" [class.drop-target]="dropTargetId === row.item.id"
+            [style.padding-left.px]="14 + row.depth * 25"
+            draggable="true" (dragstart)="startDrag($event, row.item)" (dragover)="allowDrop($event)"
+            (dragleave)="dropTargetId=null" (drop)="dropOnItem($event, row.item)">
+            <div class="item-name">
+              @if (hasChildren(row.item.id)) { <button class="expand" type="button" (click)="row.item.expanded = !row.item.expanded">{{row.item.expanded ? '⌄' : '›'}}</button> }
+              @else { <span class="expand-spacer"></span> }
+              <span class="type-icon" [class]="typeClass(row.item.type)">{{typeSymbol(row.item.type)}}</span>
+              <span><strong>{{row.item.title}}</strong><small>{{row.item.type}} · #{{row.item.id}}</small></span>
+            </div>
+            <span class="assignee">{{row.item.assignee || 'Unassigned'}}</span>
+            <span><span class="status" [class]="statusClass(row.item.status)">{{row.item.status}}</span></span>
+            <span class="priority" [class]="row.item.priority.toLowerCase()">{{row.item.priority}}</span>
+            <span class="actions"><button type="button" (click)="addChild(row.item)" title="Add child">＋</button><button type="button" (click)="cycleStatus(row.item)" title="Change status">↻</button></span>
+          </div>
+        }
+        <div class="tree-foot">Drag and drop is a local demonstration. Server-side authorization, workflow validation and persistence are required for production.</div>
+      </section>
+    }
+
+    @if (view === 'board') {
+      <section class="board">
+        @for (status of statuses; track status) {
+          <div class="column" (dragover)="allowDrop($event)" (drop)="dropOnStatus($event, status)">
+            <div class="column-title"><span class="status-dot" [class]="statusClass(status)"></span><strong>{{status}}</strong><span>{{itemsForStatus(status).length}}</span></div>
+            @for (item of itemsForStatus(status); track item.id) {
+              <article class="work-card" draggable="true" (dragstart)="startDrag($event,item)">
+                <small>{{item.type}} · #{{item.id}}</small><strong>{{item.title}}</strong>
+                <div><span class="priority" [class]="item.priority.toLowerCase()">{{item.priority}}</span><span class="card-assignee">{{item.assignee || 'Unassigned'}}</span></div>
+              </article>
+            }
+            @if (itemsForStatus(status).length === 0) { <p class="empty">Drop items here</p> }
+          </div>
+        }
+      </section>
+      <p class="tree-foot">Move cards between columns to change status. Production transitions must be validated by the API.</p>
+    }
+
+    @if (view === 'import') {
+      <section class="panel import-panel">
+        <div class="panel-head"><div><h2>Import work items</h2><p>Start with a structured CSV template. Review the preview before adding records to this demo.</p></div><span class="demo">LOCAL PREVIEW</span></div>
+        <div class="upload-area">
+          <span class="upload-icon">⇧</span><h3>Upload a CSV template</h3>
+          <p>Use the WorkSphere column format to preserve parent-child relationships.</p>
+          <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" aria-label="Choose a CSV file">
+          <button type="button" class="secondary" (click)="downloadTemplate()">Download blank CSV template</button>
+        </div>
+        @if (importError) { <p class="error">{{importError}}</p> }
+        @if (importRows.length) {
+          <div class="preview-head"><div><h3>Import preview</h3><p>{{importRows.length}} candidate rows found. Nothing is added until you confirm.</p></div><button type="button" class="primary" (click)="confirmImport()">Add {{importRows.length}} items to demo</button></div>
+          <div class="preview-table"><table><thead><tr><th>TYPE</th><th>TITLE</th><th>PARENT KEY</th><th>STATUS</th><th>PRIORITY</th></tr></thead><tbody>
+            @for (row of importRows; track $index) { <tr><td>{{row.type}}</td><td>{{row.title}}</td><td>{{row.parentExternalKey || '—'}}</td><td>{{row.status}}</td><td>{{row.priority}}</td></tr> }
+          </tbody></table></div>
+        }
+        <div class="format-note"><strong>Template columns</strong><p>ExternalKey, ParentExternalKey, Type, Title, Description, Status, Priority, AssigneeEmail, StartDate, DueDate, Estimate, AcceptanceCriteria, Tags.</p></div>
+        <p class="tree-foot">This frontend demo reads CSV files in your browser only. It does not upload files to a server, run malware scanning, parse PDF/DOCX/XLSX, call AI, or persist imported records. Those require the backend Documents/Imports capability.</p>
+      </section>
+    }
+  `,
+  styles: [`
+    :host{display:block;color:#252640}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px}.eyebrow{font-size:11px;letter-spacing:1px;color:#9295ad;font-weight:750;margin:0 0 8px}h1{font-size:29px;margin:0}.heading p:last-child{font-size:13px;color:#85879f;margin:7px 0 0}.primary{border:0;background:#6558d9;color:#fff;border-radius:8px;padding:11px 15px;font-size:13px;font-weight:700;cursor:pointer}.secondary{border:1px solid #dedcf5;background:#fff;color:#6558d9;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stats div{background:#fff;border:1px solid #e9eaf3;border-radius:11px;padding:13px 15px;display:flex;flex-direction:column;gap:4px}.stats strong{font-size:22px}.stats span{font-size:11px;color:#85879f}.notice{background:#eef8f2;color:#32875f;padding:10px 13px;border-radius:8px;font-size:12px}.tabs{display:flex;gap:5px;border-bottom:1px solid #e8e9f1;margin-bottom:15px}.tabs button{border:0;background:none;color:#85879f;padding:12px 15px;font:600 13px inherit;cursor:pointer;border-bottom:2px solid transparent}.tabs button.selected{color:#6558d9;border-color:#6558d9}.create-panel{display:flex;align-items:end;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #e9eaf3;border-radius:11px;padding:15px;margin-bottom:15px}.create-panel label{display:grid;gap:6px;flex:1;min-width:145px;color:#747891;font-size:11px}.create-panel input,.create-panel select{width:100%;box-sizing:border-box;border:1px solid #e1e3ed;border-radius:7px;padding:9px;font:inherit;color:#373951}.panel{background:#fff;border:1px solid #e9eaf3;border-radius:13px;overflow:hidden;box-shadow:0 5px 20px #25264008}.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:17px 18px;border-bottom:1px solid #f0f0f5}.panel-head h2{font-size:16px;margin:0 0 5px}.panel-head p{font-size:11px;color:#85879f;margin:0}.demo{font-size:9px;letter-spacing:.6px;color:#6558d9;background:#f1efff;padding:5px 7px;border-radius:5px;white-space:nowrap}.tree-head,.tree-row{display:grid;grid-template-columns:minmax(240px,2fr) minmax(100px,.8fr) minmax(100px,.8fr) minmax(70px,.6fr) 85px;align-items:center;gap:10px}.tree-head{padding:11px 16px;background:#fafafe;color:#9a9bb0;font-size:9px;letter-spacing:.7px;font-weight:750}.tree-row{min-height:61px;padding-top:6px;padding-right:14px;padding-bottom:6px;border-top:1px solid #f1f1f6;font-size:11px;transition:background .15s}.tree-row[draggable=true]{cursor:grab}.tree-row.drop-target{background:#f0edff;outline:1px dashed #6558d9;outline-offset:-2px}.item-name{display:flex;align-items:center;gap:8px;min-width:0}.item-name>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}.item-name strong{font-size:12px;color:#34354f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item-name small{font-size:10px;color:#999bb0}.expand{width:20px;height:20px;border:0;border-radius:5px;background:#f3f2fa;color:#6558d9;cursor:pointer}.expand-spacer{width:20px;flex:none}.type-icon{width:25px;height:25px;border-radius:7px;display:grid;place-items:center;font-weight:800;background:#f1efff;color:#6558d9;flex:none}.type-icon.feature{background:#eaf3ff;color:#4384c8}.type-icon.pbi{background:#eaf8f1;color:#309b70}.type-icon.task,.type-icon.subtask{background:#fff4e8;color:#c18a45}.type-icon.bug{background:#fff0ef;color:#d46d68}.type-icon.milestone{background:#f4edff;color:#8b65c7}.assignee,.card-assignee{color:#777991}.status{font-size:10px;padding:5px 7px;border-radius:5px;background:#f1f1f6;color:#6f7188;white-space:nowrap}.status.progress{background:#edf2ff;color:#5575c7}.status.review{background:#fff5e7;color:#b88337}.status.done{background:#eaf7f0;color:#378e66}.priority{font-size:10px;font-weight:700;padding:4px 6px;border-radius:5px}.priority.high{background:#fff0ed;color:#d87968}.priority.medium{background:#fff7e9;color:#bd9148}.priority.low{background:#edf7f1;color:#4c9d75}.actions{display:flex;gap:4px}.actions button{width:27px;height:26px;border:1px solid #e9e9f1;border-radius:6px;background:white;color:#6558d9;cursor:pointer}.tree-foot{font-size:10px;color:#9698ac;padding:12px 16px;background:#fcfcfe;border-top:1px solid #f0f0f5;line-height:1.5}.board{display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:12px;overflow-x:auto}.column{background:#f0f1f8;border-radius:11px;padding:11px;min-height:240px}.column-title{display:flex;align-items:center;gap:7px;padding:4px 3px 12px;font-size:12px}.column-title>span:last-child{margin-left:auto;color:#8a8ba0}.status-dot{width:7px;height:7px;border-radius:50%;background:#aaa}.status-dot.progress{background:#6383dc}.status-dot.review{background:#d8a24f}.status-dot.done{background:#45a77c}.work-card{background:white;border:1px solid #e5e6ef;border-radius:9px;padding:11px;margin-bottom:8px;display:flex;flex-direction:column;gap:9px;cursor:grab;box-shadow:0 2px 5px #25264008}.work-card>small{font-size:9px;color:#999bb0}.work-card>strong{font-size:12px;line-height:1.4}.work-card>div{display:flex;justify-content:space-between;align-items:center}.empty{font-size:11px;color:#a2a3b5;text-align:center;padding:25px 5px}.upload-area{margin:18px;padding:26px;border:1px dashed #c9c6e9;background:#faf9ff;border-radius:11px;text-align:center}.upload-icon{font-size:28px;color:#6558d9}.upload-area h3{font-size:15px;margin:8px 0}.upload-area p{font-size:11px;color:#85879f;margin:0 0 15px}.upload-area input{display:block;margin:0 auto 13px;max-width:100%;font-size:11px}.preview-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 18px 12px}.preview-head h3{font-size:14px;margin:0 0 4px}.preview-head p{font-size:10px;color:#85879f;margin:0}.preview-table{overflow:auto;padding:0 18px}.preview-table table{width:100%;border-collapse:collapse;min-width:550px}.preview-table th,.preview-table td{text-align:left;padding:9px;border-bottom:1px solid #eeeef4;font-size:10px}.preview-table th{color:#9294a8;background:#fafafe}.format-note{margin:17px;padding:13px;background:#f8f8fc;border-radius:8px}.format-note strong{font-size:11px}.format-note p{font-size:10px;color:#85879f;line-height:1.6;margin:6px 0 0}.error{margin:0 18px 12px;color:#bf514c;font-size:11px}@media(max-width:760px){.heading{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:repeat(2,1fr)}.tree-head{display:none}.tree-row{grid-template-columns:minmax(180px,1.5fr) minmax(80px,.8fr) minmax(70px,.7fr);gap:7px}.tree-row>.priority,.tree-row>.actions{display:none}.board{grid-template-columns:repeat(4,220px)}.preview-head{align-items:flex-start;flex-direction:column}} 
+  `]
+})
+export class WorkItemsPageComponent {
+  view: 'tree' | 'board' | 'import' = 'tree';
+  showCreate = false;
+  notice = '';
+  newTitle = '';
+  newType: ItemType = 'Task';
+  newParent = '';
+  newAssignee = '';
+  draggedId: number | null = null;
+  dropTargetId: number | null = null;
+  importRows: Array<{externalKey:string;parentExternalKey:string;type:ItemType;title:string;status:ItemStatus;priority:'Low'|'Medium'|'High';assignee:string}> = [];
+  importError = '';
+  readonly statuses: ItemStatus[] = ['To do','In progress','In review','Done'];
+  items: WorkItem[] = [
+    {id:1,parentId:null,type:'Epic',title:'Customer onboarding',status:'In progress',priority:'High',assignee:'Priya',expanded:true},
+    {id:2,parentId:1,type:'Feature',title:'Account registration',status:'In progress',priority:'High',assignee:'Rahul',expanded:true},
+    {id:3,parentId:2,type:'PBI',title:'As a user, I can create an account',status:'In review',priority:'High',assignee:'Priya',expanded:true},
+    {id:4,parentId:3,type:'Task',title:'Build registration API',status:'In progress',priority:'High',assignee:'Amit'},
+    {id:5,parentId:3,type:'Task',title:'Create registration form',status:'To do',priority:'Medium',assignee:'Rahul'},
+    {id:6,parentId:3,type:'Bug',title:'Show duplicate email validation',status:'To do',priority:'High',assignee:'Unassigned'},
+    {id:7,parentId:1,type:'Milestone',title:'Onboarding beta release',status:'To do',priority:'Medium',assignee:'Priya'},
+    {id:8,parentId:null,type:'Epic',title:'Workspace administration',status:'Done',priority:'Medium',assignee:'Amit',expanded:true},
+    {id:9,parentId:8,type:'Feature',title:'Team directory',status:'Done',priority:'Low',assignee:'Rahul'}
+  ];
+
+  get rootItems(){return this.items.filter(x=>x.parentId===null);}
+  get visibleItems():Array<{item:WorkItem;depth:number}>{
+    const result:Array<{item:WorkItem;depth:number}>=[];
+    const visit=(parentId:number|null,depth:number)=>this.items.filter(x=>x.parentId===parentId).forEach(item=>{result.push({item,depth});if(item.expanded!==false)visit(item.id,depth+1);});
+    visit(null,0);return result;
+  }
+  count(status:ItemStatus){return this.items.filter(x=>x.status===status).length;}
+  hasChildren(id:number){return this.items.some(x=>x.parentId===id);}
+  itemsForStatus(status:ItemStatus){return this.items.filter(x=>x.status===status);}
+  typeClass(type:ItemType){return type.toLowerCase();}
+  typeSymbol(type:ItemType){return ({Epic:'E',Feature:'F',PBI:'P',Task:'T',Subtask:'↳',Bug:'!',Milestone:'◆'} as Record<ItemType,string>)[type];}
+  statusClass(status:ItemStatus){return status==='In progress'?'progress':status==='In review'?'review':status==='Done'?'done':'';}
+  addItem(event:Event){
+    event.preventDefault();const title=this.newTitle.trim();if(!title)return;
+    const parentId=this.newParent?Number(this.newParent):null;
+    if(parentId!==null&&!this.items.some(x=>x.id===parentId)){this.notice='Selected parent no longer exists.';return;}
+    const id=Math.max(0,...this.items.map(x=>x.id))+1;
+    this.items.push({id,parentId,type:this.newType,title,status:'To do',priority:'Medium',assignee:this.newAssignee.trim()||'Unassigned'});
+    if(parentId!==null){const parent=this.items.find(x=>x.id===parentId);if(parent)parent.expanded=true;}
+    this.newTitle='';this.newParent='';this.newAssignee='';this.showCreate=false;this.notice='Work item added to the local demo hierarchy.';
+  }
+  addChild(parent:WorkItem){this.newParent=String(parent.id);this.newType=parent.type==='Task'?'Subtask':parent.type==='Epic'?'Feature':parent.type==='Feature'?'PBI':'Task';this.showCreate=true;this.notice='Complete the form to add a child under '+parent.title+'.';}
+  cycleStatus(item:WorkItem){const i=this.statuses.indexOf(item.status);item.status=this.statuses[(i+1)%this.statuses.length];this.notice='Status changed locally to '+item.status+'.';}
+  startDrag(event:DragEvent,item:WorkItem){this.draggedId=item.id;if(event.dataTransfer){event.dataTransfer.setData('text/plain',String(item.id));event.dataTransfer.effectAllowed='move';}}
+  allowDrop(event:DragEvent){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';}
+  dropOnItem(event:DragEvent,target:WorkItem){
+    event.preventDefault();const id=this.draggedId??Number(event.dataTransfer?.getData('text/plain'));const moving=this.items.find(x=>x.id===id);
+    if(!moving||moving.id===target.id||this.isDescendant(target.id,moving.id)){this.notice='That move would create an invalid hierarchy.';this.draggedId=null;this.dropTargetId=null;return;}
+    moving.parentId=target.id;target.expanded=true;this.notice='Moved "'+moving.title+'" under "'+target.title+'" in the local demo.';this.draggedId=null;this.dropTargetId=null;
+  }
+  dropOnStatus(event:DragEvent,status:ItemStatus){
+    event.preventDefault();const id=this.draggedId??Number(event.dataTransfer?.getData('text/plain'));const moving=this.items.find(x=>x.id===id);
+    if(moving){moving.status=status;this.notice='Moved "'+moving.title+'" to '+status+' in the local demo.';}this.draggedId=null;
+  }
+  isDescendant(candidateId:number,parentId:number):boolean{
+    let current=this.items.find(x=>x.id===candidateId);while(current?.parentId!==null&&current?.parentId!==undefined){if(current.parentId===parentId)return true;current=this.items.find(x=>x.id===current?.parentId);}return false;
+  }
+  async onFileSelected(event:Event){
+    const file=(event.target as HTMLInputElement).files?.[0];this.importRows=[];this.importError='';
+    if(!file)return;if(!file.name.toLowerCase().endsWith('.csv')){this.importError='Please select a CSV file. The initial browser preview supports CSV only.';return;}
+    if(file.size>2*1024*1024){this.importError='File is larger than the 2 MB demo limit.';return;}
+    try{
+      const text=await file.text();const lines=text.split(/\r?\n/).filter(x=>x.trim().length>0);if(lines.length<2)throw new Error('The CSV must contain a header and at least one data row.');
+      const headers=this.parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
+      if(titleIndex<0||typeIndex<0)throw new Error('Required columns are missing. Include at least Type and Title.');
+      const get=(cells:string[],name:string,fallback='')=>{const i=headers.indexOf(name.toLowerCase());return i>=0?(cells[i]??fallback).trim():fallback;};
+      this.importRows=lines.slice(1).map((line,index)=>{
+        const c=this.parseCsvLine(line);const rawType=get(c,'type','Task');const validTypes:ItemType[]=['Epic','Feature','PBI','Task','Subtask','Bug','Milestone'];
+        const rawStatus=get(c,'status','To do');const validStatuses:ItemStatus[]=['To do','In progress','In review','Done'];
+        const rawPriority=get(c,'priority','Medium');
+        return {externalKey:get(c,'externalkey',String(index+1)),parentExternalKey:get(c,'parentexternalkey'),type:validTypes.includes(rawType as ItemType)?rawType as ItemType:'Task',title:get(c,'title'),status:validStatuses.includes(rawStatus as ItemStatus)?rawStatus as ItemStatus:'To do',priority:(['Low','Medium','High'].includes(rawPriority)?rawPriority:'Medium') as 'Low'|'Medium'|'High',assignee:get(c,'assigneeemail')};
+      }).filter(x=>x.title.length>0);
+      if(!this.importRows.length)throw new Error('No rows with a Title value were found.');
+    }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];}
+  }
+  parseCsvLine(line:string):string[]{const result:string[]=[];let value='';let quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){result.push(value);value='';}else value+=ch;}result.push(value);return result;}
+  confirmImport(){
+    const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:null,type:row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}
+    for(const row of this.importRows){const id=keyMap.get(row.externalKey);const parentId=keyMap.get(row.parentExternalKey);const item=this.items.find(x=>x.id===id);if(item&&parentId&&parentId!==id)item.parentId=parentId;}
+    const count=this.importRows.length;this.importRows=[];this.view='tree';this.notice=count+' work items added to the local demo. Parent links were resolved within the imported file.';
+  }
+  downloadTemplate(){
+    const csv='ExternalKey,ParentExternalKey,Type,Title,Description,Status,Priority,AssigneeEmail,StartDate,DueDate,Estimate,AcceptanceCriteria,Tags\nE-1,,Epic,Customer onboarding,,To do,High,,,,,,\nF-1,E-1,Feature,Account registration,,To do,Medium,,,,,,\nP-1,F-1,PBI,User can register,,To do,Medium,,,,,,\nT-1,P-1,Task,Build registration API,,To do,Medium,,,,,,\n';
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));const anchor=document.createElement('a');anchor.href=url;anchor.download='worksphere-work-items-template.csv';anchor.click();URL.revokeObjectURL(url);
+  }
+}
