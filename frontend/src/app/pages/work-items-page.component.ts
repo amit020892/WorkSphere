@@ -15,14 +15,14 @@ interface WorkItem {
   imports: [FormsModule],
   template: `
     <div class="heading">
-      <div><p class="eyebrow">DELIVERY MANAGEMENT</p><h1>{{context === 'team' ? 'Team hierarchy' : 'Project hierarchy'}}</h1><p>{{context === 'team' ? 'Explore the team structure and reporting lines.' : 'Break this project into epics, features, backlog items and delivery tasks.'}}</p></div>
+      <div><p class="eyebrow">DELIVERY MANAGEMENT</p><h1>{{context === 'team' ? 'Team structure' : projectTitle}}</h1><p>{{context === 'team' ? 'Explore the team structure and reporting lines.' : 'Project work, ownership and delivery details.'}}</p></div>
       <button class="primary" type="button" (click)="showCreate = !showCreate">{{showCreate ? 'Close' : '+ Add work item'}}</button>
     </div>
     <div class="stats">
-      <div><strong>{{items.length}}</strong><span>Work items</span></div>
+      <div><strong>{{scopedItems.length}}</strong><span>Work items</span></div>
       <div><strong>{{count('In progress')}}</strong><span>In progress</span></div>
       <div><strong>{{count('Done')}}</strong><span>Completed</span></div>
-      <div><strong>{{rootItems.length}}</strong><span>Top-level items</span></div>
+      <div><strong>{{projectTitle ? 1 : rootItems.length}}</strong><span>Top-level items</span></div>
     </div>
     @if (notice) { <p class="notice" role="status">{{notice}}</p> }
     <div class="tabs" role="tablist">
@@ -43,7 +43,7 @@ interface WorkItem {
 
     @if (view === 'tree') {
       <section class="panel">
-        <div class="panel-head"><div><h2>{{context === 'team' ? 'Team work hierarchy' : 'Project hierarchy'}}</h2><p>{{context === 'team' ? 'See how work is distributed across owners, from initiatives to individual tasks.' : 'Explore how each project breaks down into features, backlog items and delivery tasks.'}} Drag an item onto another to change its parent.</p></div><span class="demo">DEMO DATA</span></div>
+        <div class="panel-head"><div><h2>{{context === 'team' ? 'Team structure' : projectTitle}}</h2><p>{{context === 'team' ? 'See how work is distributed across owners.' : 'Break down this project into epics, features, backlog items and delivery tasks.'}} Drag an item onto another to change its parent.</p></div><span class="demo">DEMO DATA</span></div>
         <div class="tree-head"><span>WORK ITEM</span><span>ASSIGNEE</span><span>STATUS</span><span>PRIORITY</span><span>ACTIONS</span></div>
         @for (row of visibleItems; track row.item.id) {
           <div class="tree-row" [class.drop-target]="dropTargetId === row.item.id"
@@ -111,6 +111,21 @@ interface WorkItem {
 })
 export class WorkItemsPageComponent {
   @Input() context: 'projects' | 'team' = 'projects';
+  private _projectName = '';
+  activeProjectId = 1;
+  @Input() set projectName(value: string) {
+    this._projectName = value || '';
+    if (this._projectName) {
+      let root = this.items.find(item => item.type === 'Project' && item.title === this._projectName);
+      if (!root) { const id = Math.max(0, ...this.items.map(item => item.id)) + 1; root = {id, parentId:null, type:'Project', title:this._projectName, status:'To do', priority:'Medium', assignee:'Unassigned', expanded:true}; this.items.push(root); }
+      this.activeProjectId = root.id;
+      root.expanded = true;
+      this.newParent = String(root.id);
+      this.newType = 'Epic';
+    }
+  }
+  get projectTitle(){return this._projectName;}
+  get scopedItems(){return this.items.filter(item => item.id === this.activeProjectId || this.isDescendant(item.id, this.activeProjectId));}
   view: 'tree' | 'board' | 'import' = 'tree';
   showCreate = false;
   notice = '';
@@ -139,12 +154,14 @@ export class WorkItemsPageComponent {
   get rootItems(){return this.items.filter(x=>x.parentId===null);}
   get visibleItems():Array<{item:WorkItem;depth:number}>{
     const result:Array<{item:WorkItem;depth:number}>=[];
-    const visit=(parentId:number|null,depth:number)=>this.items.filter(x=>x.parentId===parentId).forEach(item=>{result.push({item,depth});if(item.expanded!==false)visit(item.id,depth+1);});
-    visit(null,0);return result;
+    const visit=(parentId:number,depth:number)=>this.items.filter(x=>x.parentId===parentId).forEach(item=>{result.push({item,depth});if(item.expanded!==false)visit(item.id,depth+1);});
+    if(this.projectTitle){const root=this.items.find(x=>x.id===this.activeProjectId);if(root)result.push({item:root,depth:0});visit(this.activeProjectId,1);}
+    else {const visitRoots=(parentId:number|null,depth:number)=>this.items.filter(x=>x.parentId===parentId).forEach(item=>{result.push({item,depth});if(item.expanded!==false)visit(item.id,depth+1);});visitRoots(null,0);}
+    return result;
   }
-  count(status:ItemStatus){return this.items.filter(x=>x.status===status).length;}
+  count(status:ItemStatus){return this.scopedItems.filter(x=>x.status===status).length;}
   hasChildren(id:number){return this.items.some(x=>x.parentId===id);}
-  itemsForStatus(status:ItemStatus){return this.items.filter(x=>x.status===status);}
+  itemsForStatus(status:ItemStatus){return this.scopedItems.filter(x=>x.status===status);}
   typeClass(type:ItemType){return type.toLowerCase();}
   typeHelp(type:ItemType){return ({Project:'The project that contains the complete delivery hierarchy.',Epic:'A major business outcome or initiative within a project.',Feature:'A capability delivered within an epic.',PBI:'A user need or product requirement.',Task:'A piece of implementation work.',Subtask:'A smaller action under a task.',Bug:'A defect linked to delivery work.',Milestone:'A significant project or epic checkpoint.'} as Record<ItemType,string>)[type];}
   isAllowedParent(child:ItemType,parent:ItemType){const allowed:Record<ItemType,ItemType[]>={Project:[],Epic:['Project'],Feature:['Epic'],PBI:['Epic','Feature'],Task:['Epic','Feature','PBI'],Subtask:['Task'],Bug:['Epic','Feature','PBI','Task'],Milestone:['Project','Epic']};return allowed[child].includes(parent);}
@@ -152,11 +169,12 @@ export class WorkItemsPageComponent {
   statusClass(status:ItemStatus){return status==='In progress'?'progress':status==='In review'?'review':status==='Done'?'done':'';}
   addItem(event:Event){
     event.preventDefault();const title=this.newTitle.trim();if(!title)return;
-    const parentId=this.newParent?Number(this.newParent):null;
+    const parentId=this.newParent?Number(this.newParent):(this.projectTitle?this.activeProjectId:null);
     if(parentId!==null&&!this.items.some(x=>x.id===parentId)){this.notice='Selected parent no longer exists.';return;}
     if(parentId!==null){const parent=this.items.find(x=>x.id===parentId)!;if(!this.isAllowedParent(this.newType,parent.type)){this.notice=this.newType+' cannot be added under '+parent.type+'. Choose a valid parent type.';return;}}
     const id=Math.max(0,...this.items.map(x=>x.id))+1;
-    this.items.push({id,parentId,type:this.newType,title,status:'To do',priority:'Medium',assignee:this.newAssignee.trim()||'Unassigned'});
+    const effectiveType=this.projectTitle && this.newType==='Project'?'Epic':this.newType;
+    this.items.push({id,parentId,type:effectiveType,title,status:'To do',priority:'Medium',assignee:this.newAssignee.trim()||'Unassigned'});
     if(parentId!==null){const parent=this.items.find(x=>x.id===parentId);if(parent)parent.expanded=true;}
     this.newTitle='';this.newParent='';this.newAssignee='';this.showCreate=false;this.notice='Work item added to the local demo hierarchy.';
   }
@@ -227,7 +245,7 @@ export class WorkItemsPageComponent {
   parseCsvLine(line:string):string[]{const result:string[]=[];let value='';let quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){result.push(value);value='';}else value+=ch;}result.push(value);return result;}
   confirmImport(){
     if(this.importErrorCount>0){this.importError='Resolve all validation issues before importing.';return;}
-    const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:null,type:row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}
+    const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:this.projectTitle?this.activeProjectId:null,type:row.type==='Project'&&this.projectTitle?'Epic':row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}
     for(const row of this.importRows){const id=keyMap.get(row.externalKey);const parentId=keyMap.get(row.parentExternalKey);const item=this.items.find(x=>x.id===id);if(item&&parentId&&parentId!==id)item.parentId=parentId;}
     const count=this.importRows.length;this.importRows=[];this.view='tree';this.notice=count+' work items added to the local demo. Parent links were resolved within the imported file.';
   }
