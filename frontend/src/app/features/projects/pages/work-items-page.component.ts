@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { canAddChild, defaultChildType, type ItemType } from '../domain/work-item-rules';
 import { parseCsvLine } from '../domain/csv-parser';
@@ -111,6 +111,7 @@ interface WorkItem {
   `]
 })
 export class WorkItemsPageComponent {
+  constructor(private readonly changeDetector: ChangeDetectorRef) {}
   @Input() context: 'projects' | 'team' = 'projects';
   private _projectName = '';
   activeProjectId = 1;
@@ -242,7 +243,8 @@ export class WorkItemsPageComponent {
           visited.add(current.externalKey);current=byKey.get(current.parentExternalKey);
         }
       }
-    }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];}
+      this.changeDetector.detectChanges();
+    }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];this.changeDetector.detectChanges();}
   }
   confirmImport(){
     if(this.importErrorCount>0){this.importError='Resolve all validation issues before importing.';return;}
