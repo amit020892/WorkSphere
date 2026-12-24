@@ -100,7 +100,7 @@ test.describe('WorkSphere workspace navigation', () => {
       'ExternalKey,ParentExternalKey,Type,Title,Status,Priority',
       'E-2,,Epic,CSV onboarding epic,To do,High',
       'F-2,E-2,Feature,CSV registration feature,To do,Medium'
-    ].join('\\n');
+    ].join(String.fromCharCode(10));
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'work-items.csv',
       mimeType: 'text/csv',
