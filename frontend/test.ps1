@@ -15,14 +15,14 @@ try {
     if ($nodeMajor -lt 22) { throw "Node.js 22 or later is required. Detected $nodeVersion." }
 
     if (-not $SkipInstall) {
-        Write-Host '[1/5] Installing locked dependencies...' -ForegroundColor Cyan
+        Write-Host '[1/6] Installing locked dependencies...' -ForegroundColor Cyan
         if (Test-Path 'package-lock.json') { npm ci --no-audit --no-fund }
         else { npm install --no-audit --no-fund }
         if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed ($LASTEXITCODE)." }
     }
 
     if (-not $SkipBrowserInstall) {
-        Write-Host '[2/5] Ensuring Playwright Chromium is installed...' -ForegroundColor Cyan
+        Write-Host '[2/6] Ensuring Playwright Chromium is installed...' -ForegroundColor Cyan
         npx playwright install chromium
         if ($LASTEXITCODE -ne 0) { throw "Playwright browser installation failed ($LASTEXITCODE)." }
     }
@@ -35,7 +35,7 @@ try {
     )
     $index = 3
     foreach ($check in $checks) {
-        Write-Host "[$index/5] $($check.Name)..." -ForegroundColor Cyan
+        Write-Host "[$index/6] $($check.Name)..." -ForegroundColor Cyan
         $arguments = $check.Args
         & $check.Command @arguments
         if ($LASTEXITCODE -ne 0) { throw "$($check.Name) failed (exit code $LASTEXITCODE)." }
