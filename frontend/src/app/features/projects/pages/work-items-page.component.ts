@@ -1,7 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { canAddChild, defaultChildType, type ItemType } from '../domain/work-item-rules';
 
-type ItemType = 'Project' | 'Epic' | 'Feature' | 'PBI' | 'Task' | 'Subtask' | 'Bug' | 'Milestone';
 type ItemStatus = 'To do' | 'In progress' | 'In review' | 'Done';
 interface WorkItem {
   id: number; parentId: number | null; type: ItemType; title: string;
@@ -164,7 +164,7 @@ export class WorkItemsPageComponent {
   itemsForStatus(status:ItemStatus){return this.scopedItems.filter(x=>x.status===status);}
   typeClass(type:ItemType){return type.toLowerCase();}
   typeHelp(type:ItemType){return ({Project:'The project that contains the complete delivery hierarchy.',Epic:'A major business outcome or initiative within a project.',Feature:'A capability delivered within an epic.',PBI:'A user need or product requirement.',Task:'A piece of implementation work.',Subtask:'A smaller action under a task.',Bug:'A defect linked to delivery work.',Milestone:'A significant project or epic checkpoint.'} as Record<ItemType,string>)[type];}
-  isAllowedParent(child:ItemType,parent:ItemType){const allowed:Record<ItemType,ItemType[]>={Project:[],Epic:['Project'],Feature:['Epic'],PBI:['Epic','Feature'],Task:['Epic','Feature','PBI'],Subtask:['Task'],Bug:['Epic','Feature','PBI','Task'],Milestone:['Project','Epic']};return allowed[child].includes(parent);}
+  isAllowedParent(child:ItemType,parent:ItemType){return canAddChild(child,parent);}
   typeSymbol(type:ItemType){return ({Project:'PR',Epic:'E',Feature:'F',PBI:'P',Task:'T',Subtask:'↳',Bug:'!',Milestone:'◆'} as Record<ItemType,string>)[type];}
   statusClass(status:ItemStatus){return status==='In progress'?'progress':status==='In review'?'review':status==='Done'?'done':'';}
   addItem(event:Event){
@@ -179,7 +179,7 @@ export class WorkItemsPageComponent {
     this.newTitle='';this.newParent='';this.newAssignee='';this.showCreate=false;this.notice='Work item added to the local demo hierarchy.';
   }
   openCreateDialog(){this.newTitle='';this.newAssignee='';this.newParent=this.projectTitle?String(this.activeProjectId):'';this.newType=this.projectTitle?'Epic':'Project';this.showCreate=true;}
-  addChild(parent:WorkItem){this.newTitle='';this.newAssignee='';this.newParent=String(parent.id);this.newType=parent.type==='Task'?'Subtask':parent.type==='Project'?'Epic':parent.type==='Epic'?'Feature':parent.type==='Feature'?'PBI':'Task';this.showCreate=true;this.notice='';}
+  addChild(parent:WorkItem){this.newTitle='';this.newAssignee='';this.newParent=String(parent.id);this.newType=defaultChildType(parent.type);this.showCreate=true;this.notice='';}
   cycleStatus(item:WorkItem){const i=this.statuses.indexOf(item.status);item.status=this.statuses[(i+1)%this.statuses.length];this.notice='Status changed locally to '+item.status+'.';}
   startDrag(event:DragEvent,item:WorkItem){this.draggedId=item.id;if(event.dataTransfer){event.dataTransfer.setData('text/plain',String(item.id));event.dataTransfer.effectAllowed='move';}}
   allowDrop(event:DragEvent){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';}
