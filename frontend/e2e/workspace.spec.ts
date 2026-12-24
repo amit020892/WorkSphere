@@ -76,8 +76,9 @@ test.describe('WorkSphere workspace navigation', () => {
     await expect(page.getByRole('status')).toContainText(/invitation/i);
     const teamSections = page.getByRole('navigation', { name: 'Team sections' });
     await teamSections.getByRole('button', { name: /invitations/i }).click();
-    await expect(page.getByText('e2e.member@worksphere.test')).toBeVisible();
-    await expect(page.getByText('Tester', { exact: true })).toBeVisible();
+    await expect(page.getByText('e2e.member@worksphere.test', { exact: true })).toBeVisible();
+    const invitedRow = page.getByRole('row', { name: /e2e\.member@worksphere\.test/ });
+    await expect(invitedRow).toContainText('Tester');
   });
 
   test('creates a task from the task workspace', async ({ page }) => {
@@ -101,11 +102,13 @@ test.describe('WorkSphere workspace navigation', () => {
       'E-2,,Epic,CSV onboarding epic,To do,High',
       'F-2,E-2,Feature,CSV registration feature,To do,Medium'
     ].join(String.fromCharCode(10));
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    const csvInput = page.getByLabel('Choose a CSV file');
+    await csvInput.setInputFiles({
       name: 'work-items.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(csv)
     });
+    await csvInput.dispatchEvent('change');
 
     await expect(page.getByRole('heading', { name: 'Import preview' })).toBeVisible();
     await expect(page.getByText('2 candidate rows found · 0 validation issues. Nothing is added until you confirm.')).toBeVisible();
