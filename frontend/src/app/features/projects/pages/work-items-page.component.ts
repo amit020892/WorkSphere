@@ -91,7 +91,7 @@ interface WorkItem {
         <div class="upload-area">
           <span class="upload-icon">⇧</span><h3>Upload a CSV template</h3>
           <p>Use the WorkSphere column format to preserve parent-child relationships.</p>
-          <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" aria-label="Choose a CSV file">
+          <input type="file" accept=".csv,text/csv" id="csv-upload" (change)="onFileSelected($event)" aria-label="Choose a CSV file">
           <button type="button" class="secondary" (click)="downloadTemplate()">Download blank CSV template</button>
         </div>
         @if (importError) { <p class="error">{{importError}}</p> }
