@@ -10,7 +10,7 @@
     "test:coverage": "ng test --no-watch --no-progress --coverage",
     "test:e2e": "playwright test",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "verify": "npm run check:architecture && npm run test:unit && npm run build && npm run test:e2e"
+    "verify": "npm run check:architecture && npm run test:coverage && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@angular/common": "22.3.4",
