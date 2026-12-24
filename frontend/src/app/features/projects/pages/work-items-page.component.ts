@@ -1,6 +1,7 @@
 import { Component, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { canAddChild, defaultChildType, type ItemType } from '../domain/work-item-rules';
+import { parseCsvLine } from '../domain/csv-parser';
 
 type ItemStatus = 'To do' | 'In progress' | 'In review' | 'Done';
 interface WorkItem {
@@ -201,14 +202,14 @@ export class WorkItemsPageComponent {
     if(file.size>2*1024*1024){this.importError='File is larger than the 2 MB demo limit.';return;}
     try{
       const text=await file.text();const lines=text.split(/\r?\n/).filter(x=>x.trim().length>0);if(lines.length<2)throw new Error('The CSV must contain a header and at least one data row.');
-      const headers=this.parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
+      const headers=parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
       if(titleIndex<0||typeIndex<0)throw new Error('Required columns are missing. Include at least Type and Title.');
       const get=(cells:string[],name:string,fallback='')=>{const i=headers.indexOf(name.toLowerCase());return i>=0?(cells[i]??fallback).trim():fallback;};
       const validTypes:ItemType[]=['Project','Epic','Feature','PBI','Task','Subtask','Bug','Milestone'];
       const validStatuses:ItemStatus[]=['To do','In progress','In review','Done'];
       const validPriorities=['Low','Medium','High'] as const;
       this.importRows=lines.slice(1).map((line,index)=>{
-        const c=this.parseCsvLine(line);
+        const c=parseCsvLine(line);
         const rawType=get(c,'type','Task');const rawStatus=get(c,'status','To do');const rawPriority=get(c,'priority','Medium');
         const type=validTypes.includes(rawType as ItemType)?rawType as ItemType:'Task';
         const status=validStatuses.includes(rawStatus as ItemStatus)?rawStatus as ItemStatus:'To do';
@@ -243,7 +244,6 @@ export class WorkItemsPageComponent {
       }
     }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];}
   }
-  parseCsvLine(line:string):string[]{const result:string[]=[];let value='';let quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){result.push(value);value='';}else value+=ch;}result.push(value);return result;}
   confirmImport(){
     if(this.importErrorCount>0){this.importError='Resolve all validation issues before importing.';return;}
     const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:this.projectTitle?this.activeProjectId:null,type:row.type==='Project'&&this.projectTitle?'Epic':row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}

@@ -92,6 +92,29 @@ test.describe('WorkSphere workspace navigation', () => {
     await expect(page.getByText('E2E regression task')).toBeVisible();
   });
 
+  test('previews and imports a valid parent-linked CSV file', async ({ page }) => {
+    await page.goto('/projects');
+    await page.getByRole('button', { name: 'Website redesign' }).click();
+    await page.getByRole('button', { name: 'Import & templates' }).click();
+    const csv = [
+      'ExternalKey,ParentExternalKey,Type,Title,Status,Priority',
+      'E-2,,Epic,CSV onboarding epic,To do,High',
+      'F-2,E-2,Feature,CSV registration feature,To do,Medium'
+    ].join('\\n');
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'work-items.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(csv)
+    });
+
+    await expect(page.getByRole('heading', { name: 'Import preview' })).toBeVisible();
+    await expect(page.getByText('2 candidate rows found · 0 validation issues. Nothing is added until you confirm.')).toBeVisible();
+    await page.getByRole('button', { name: 'Add 2 items to demo' }).click();
+    await expect(page.getByRole('status')).toContainText('2 work items added');
+    await expect(page.getByText('CSV onboarding epic')).toBeVisible();
+    await expect(page.getByText('CSV registration feature')).toBeVisible();
+  });
+
   test('mobile layout stays within the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dashboard');

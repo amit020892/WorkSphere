@@ -22,9 +22,11 @@
 - Project catalog unit tests for copy isolation, blank names, case-insensitive duplicates and DevOps configuration defaults.
 - Team directory unit tests for invitation normalization, duplicate detection, access suspension/restoration and reminder behavior.
 - Work-item hierarchy rule tests for allowed parent-child relationships and default child types.
+- CSV parser unit tests for quoted commas, escaped quotes and empty cells.
 - Adding a work item under the selected project hierarchy.
 - Inviting a member, assigning a role and finding the pending invitation.
 - Creating a task from the task workspace.
+- Previewing and confirming a valid parent-linked CSV import.
 - Mobile viewport overflow.
 
 The browser tests assert visible outcomes and use fresh page contexts so in-memory demo changes do not leak between test cases.
@@ -57,7 +59,7 @@ All direct frontend dependencies are pinned to exact versions in `package.json`.
 - Demo tests do not prove backend security, persistence, tenant isolation or production readiness.
 
 ## Next extraction targets
-- Extract CSV parsing and preview validation into independently tested utilities.
+- Extract CSV preview validation into an independently tested utility.
 - Add browser coverage for CSV import validation and drag/drop once stable test hooks and fixtures are in place.
 - Add browser coverage for CSV import validation and drag/drop once stable test hooks and fixtures are in place.
 
