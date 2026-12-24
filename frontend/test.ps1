@@ -36,7 +36,8 @@ try {
     $index = 3
     foreach ($check in $checks) {
         Write-Host "[$index/5] $($check.Name)..." -ForegroundColor Cyan
-        & $check.Command @($check.Args)
+        $arguments = $check.Args
+        & $check.Command @arguments
         if ($LASTEXITCODE -ne 0) { throw "$($check.Name) failed (exit code $LASTEXITCODE)." }
         $index++
     }
