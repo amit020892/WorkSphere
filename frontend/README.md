@@ -7,9 +7,11 @@ Angular standalone application for the WorkSphere interactive demo.
 
 ## Local development
 ```bash
-npm install
+npm ci
 npm start
 ```
+
+The repository commits `package-lock.json`; use `npm ci` to install the exact dependency tree. Run `npm install` only when intentionally changing dependencies, then commit both `package.json` and `package-lock.json`.
 Open http://localhost:4200.
 
 ## Quality commands
