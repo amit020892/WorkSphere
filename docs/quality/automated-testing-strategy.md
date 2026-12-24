@@ -19,6 +19,7 @@
 - Workspace root redirect and primary navigation.
 - Dashboard task completion and report baseline.
 - Project creation with visibility, version-control and process selections.
+- Project catalog unit tests for copy isolation, blank names, case-insensitive duplicates and DevOps configuration defaults.
 - Adding a work item under the selected project hierarchy.
 - Inviting a member, assigning a role and finding the pending invitation.
 - Creating a task from the task workspace.
@@ -54,7 +55,8 @@ All direct frontend dependencies are pinned to exact versions in `package.json`.
 - Demo tests do not prove backend security, persistence, tenant isolation or production readiness.
 
 ## Next extraction targets
-- Move project creation validation and project state into a feature-owned project service, then unit-test duplicate-name and default-setting behavior.
+- Extract team invitation and membership transitions into a feature-owned team service.
+- Extract work-item hierarchy validation and CSV parsing into independently tested domain utilities.
 - Extract team invitation and membership transitions into a feature-owned team service.
 - Extract work-item hierarchy validation and CSV parsing into independently tested domain utilities.
 - Add browser coverage for CSV import validation and drag/drop once stable test hooks and fixtures are in place.
