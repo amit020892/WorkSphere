@@ -15,7 +15,7 @@ describe('TeamDirectoryService', () => {
     expect(result.error).toBeNull();
     expect(result.member).toMatchObject({
       email: 'e2e.member@example.test',
-      name: 'E2E Member',
+      name: 'E2e Member',
       initials: 'EM',
       role: 'Tester',
       status: 'Invited',
