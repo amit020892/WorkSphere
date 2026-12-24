@@ -47,7 +47,7 @@ npm run verify
 The single `Frontend Quality` workflow runs on frontend pull requests, pushes to `main`, and manual dispatch. It uploads Playwright reports when tests fail and publishes the production build artifact after successful validation. CI runs on Ubuntu 24.04 to match the supported Playwright browser environment.
 
 ## Dependency reproducibility
-All direct frontend dependencies are pinned to exact versions in `package.json`. A committed npm lockfile is the remaining prerequisite for switching CI from `npm install` to `npm ci`. Do not hand-author a lockfile: generate and commit `package-lock.json` with the repository's pinned Node/npm toolchain, then make the CI install step use `npm ci --no-audit --no-fund`.
+All direct frontend dependencies are pinned to exact versions in `package.json`. CI now bootstraps `frontend/package-lock.json` with the pinned Node/npm toolchain and commits it automatically on same-repository pull requests when it is missing. Subsequent runs use `npm ci --no-audit --no-fund`; forked pull requests retain read-only permissions and cannot trigger the lockfile commit step.
 
 ## Quality rules
 - New business calculations require unit tests.

@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: frontend-quality-${{ github.ref }}
@@ -38,14 +38,24 @@ jobs:
           node-version: '24.15.0'
       - name: Install dependencies
         working-directory: frontend
-        run: npm install --no-audit --no-fund
-      - name: Capture generated npm lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-package-lock
-          path: frontend/package-lock.json
-          if-no-files-found: error
-          retention-days: 7
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+      - name: Commit generated npm lockfile for same-repository pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if git ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
+            echo "The frontend lockfile is already committed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git commit -m "chore(frontend): add npm lockfile"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
       - name: Enforce architecture boundaries
         working-directory: frontend
         run: npm run check:architecture
