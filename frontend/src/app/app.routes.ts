@@ -1,19 +1,11 @@
-import { Routes } from '@angular/router';
-import { DashboardPageComponent } from './pages/dashboard-page.component';
-import { ProjectsPageComponent } from './pages/projects-page.component';
-import { TasksPageComponent } from './pages/tasks-page.component';
-import { TeamPageComponent } from './pages/team-page.component';
-import { ReportsPageComponent } from './pages/reports-page.component';
-import { SettingsPageComponent } from './pages/settings-page.component';
-
-export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'dashboard', component: DashboardPageComponent, title: 'Overview · WorkSphere' },
-  { path: 'projects', component: ProjectsPageComponent, title: 'Projects · WorkSphere' },
-  { path: 'tasks', component: TasksPageComponent, title: 'Tasks · WorkSphere' },
-  { path: 'work-items', redirectTo: 'projects' },
-  { path: 'team', component: TeamPageComponent, title: 'Team · WorkSphere' },
-  { path: 'reports', component: ReportsPageComponent, title: 'Reports · WorkSphere' },
-  { path: 'settings', component: SettingsPageComponent, title: 'Settings · WorkSphere' },
-  { path: '**', redirectTo: 'dashboard' }
-];
+import {Routes} from '@angular/router';
+export const routes:Routes=[
+{path:'',pathMatch:'full',redirectTo:'dashboard'},
+{path:'dashboard',title:'Overview · WorkSphere',loadComponent:()=>import('./features/dashboard/pages/dashboard-page.component').then(m=>m.DashboardPageComponent)},
+{path:'projects',title:'Projects · WorkSphere',loadComponent:()=>import('./features/projects/pages/projects-page.component').then(m=>m.ProjectsPageComponent)},
+{path:'tasks',title:'Tasks · WorkSphere',loadComponent:()=>import('./features/tasks/pages/tasks-page.component').then(m=>m.TasksPageComponent)},
+{path:'work-items',redirectTo:'projects'},
+{path:'team',title:'Team · WorkSphere',loadComponent:()=>import('./features/team/pages/team-page.component').then(m=>m.TeamPageComponent)},
+{path:'reports',title:'Reports · WorkSphere',loadComponent:()=>import('./features/reports/pages/reports-page.component').then(m=>m.ReportsPageComponent)},
+{path:'settings',title:'Settings · WorkSphere',loadComponent:()=>import('./features/settings/pages/settings-page.component').then(m=>m.SettingsPageComponent)},
+{path:'**',redirectTo:'dashboard'}];

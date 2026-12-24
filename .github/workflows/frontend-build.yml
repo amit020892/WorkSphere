@@ -1,15 +1,19 @@
-name: Frontend Build
+name: Frontend Quality
 
 on:
   push:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'docs/architecture/frontend-architecture.md'
+      - 'docs/quality/**'
       - '.github/workflows/frontend-build.yml'
   pull_request:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'docs/architecture/frontend-architecture.md'
+      - 'docs/quality/**'
       - '.github/workflows/frontend-build.yml'
   workflow_dispatch:
 
@@ -17,13 +21,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: frontend-build-${{ github.ref }}
+  group: frontend-quality-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build Angular frontend
+  quality:
+    name: Architecture, unit, build and browser tests
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,10 +39,30 @@ jobs:
       - name: Install dependencies
         working-directory: frontend
         run: npm install --no-audit --no-fund
-      - name: Build
+      - name: Enforce architecture boundaries
+        working-directory: frontend
+        run: npm run check:architecture
+      - name: Run unit tests with coverage
+        working-directory: frontend
+        run: npm run test:coverage
+      - name: Build production application
         working-directory: frontend
         run: npm run build
-      - name: Upload frontend artifact
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run end-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload production build
         uses: actions/upload-artifact@v4
         with:
           name: worksphere-frontend

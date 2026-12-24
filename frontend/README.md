@@ -1,36 +1,32 @@
-# WorkSphere Frontend
+# WorkSphere frontend
+Angular standalone application for the WorkSphere interactive demo.
 
-Angular frontend scaffold. The current dashboard, project list and task list use demonstration data only.
+## Prerequisites
+- Node.js 24.15 or newer in the Node 24 line
+- npm
 
-## Requirements
-
-- Node.js 24.15.0 or a compatible Angular 22 runtime.
-- npm.
-
-## Run locally
-
-~~~bash
-cd frontend
+## Local development
+```bash
 npm install
 npm start
-~~~
+```
+Open http://localhost:4200.
 
-Open the local URL printed by Angular CLI.
-
-## Build
-
-~~~bash
+## Quality commands
+```bash
+npm run check:architecture
+npm run test:unit
+npm run test:coverage
 npm run build
-~~~
+npx playwright install chromium
+npm run test:e2e
+npm run verify
+```
 
-Production output is written to dist/worksphere/browser.
+## Architecture
+Feature pages are lazy-loaded from `src/app/features`. App-wide configuration and deterministic demo data live in `core`; dependency-light reusable UI, models and utilities live in `shared`. Features may depend on `core`, `shared`, and their own feature only. The architecture check enforces this boundary.
 
-## Current scope
+See [Frontend architecture](../docs/architecture/frontend-architecture.md) and [Automated testing strategy](../docs/quality/automated-testing-strategy.md).
 
-- Responsive application shell and navigation.
-- Dashboard with summary cards, recent projects and tasks.
-- Projects list.
-- Tasks list.
-- Typed Angular components and route-based navigation.
-
-No real authentication, API persistence, tenant resolution or server-side authorization is implemented yet. All displayed data is mock/demo data and must not be treated as real customer information.
+## Demo boundary
+The current frontend uses in-memory sample data. It does not provide real authentication, server-side authorization, persistence, email delivery or live analytics. UI-only role visibility is not a security boundary.
