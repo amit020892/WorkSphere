@@ -57,8 +57,6 @@ All direct frontend dependencies are pinned to exact versions in `package.json`.
 ## Next extraction targets
 - Extract team invitation and membership transitions into a feature-owned team service.
 - Extract work-item hierarchy validation and CSV parsing into independently tested domain utilities.
-- Extract team invitation and membership transitions into a feature-owned team service.
-- Extract work-item hierarchy validation and CSV parsing into independently tested domain utilities.
 - Add browser coverage for CSV import validation and drag/drop once stable test hooks and fixtures are in place.
 
 The automation baseline improves regression confidence but does not claim full feature coverage or production readiness. All currently exercised create/invite actions still operate on in-memory demo data.
