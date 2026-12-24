@@ -49,9 +49,10 @@ test.describe('WorkSphere workspace navigation', () => {
     await page.getByLabel(/work item process/i).selectOption('Scrum');
     await page.getByRole('button', { name: 'Create project', exact: true }).click();
 
-    await expect(page.getByRole('status')).toContainText('Project created');
-    await expect(page.getByRole('button', { name: 'E2E Customer Portal' })).toBeVisible();
+    // Creating a project should navigate straight to its detail view.
+    await expect(page.getByRole('heading', { name: 'E2E Customer Portal', exact: true })).toBeVisible();
     await expect(page.getByText('Scrum · TFVC')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'All projects' })).toBeVisible();
   });
 
   test('adds a project-scoped hierarchy item', async ({ page }) => {
