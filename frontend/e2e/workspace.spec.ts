@@ -108,7 +108,7 @@ test.describe('WorkSphere workspace navigation', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from(csv)
     });
-    await expect(csvInput).toHaveValue(/work-items\\.csv/);
+    await expect(csvInput).toHaveValue(/work-items\.csv/);
 
     await expect(page.getByRole('heading', { name: 'Import preview' })).toBeVisible();
     await expect(page.getByText('2 candidate rows found · 0 validation issues. Nothing is added until you confirm.')).toBeVisible();
