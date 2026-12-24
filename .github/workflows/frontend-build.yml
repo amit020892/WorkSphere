@@ -17,63 +17,63 @@ on:
       - '.github/workflows/frontend-build.yml'
   workflow_dispatch:
 
+# The workflow only reads source code and uploads build/test artifacts.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: frontend-quality-${{ github.ref }}
+  group: frontend-quality-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   quality:
     name: Architecture, unit, build and browser tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '24.15.0'
-      - name: Install dependencies
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install reproducible dependencies
         working-directory: frontend
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
-      - name: Commit generated npm lockfile for same-repository pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          if git ls-files --error-unmatch frontend/package-lock.json >/dev/null 2>&1; then
-            echo "The frontend lockfile is already committed."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add frontend/package-lock.json
-          git commit -m "chore(frontend): add npm lockfile"
-          git push origin "HEAD:${GITHUB_HEAD_REF}"
+        run: npm ci --no-audit --no-fund
+
       - name: Enforce architecture boundaries
         working-directory: frontend
         run: npm run check:architecture
+
       - name: Run unit tests with coverage
         working-directory: frontend
         run: npm run test:coverage
+
       - name: Build production application
         working-directory: frontend
         run: npm run build
+
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+
       - name: Run end-to-end tests
         working-directory: frontend
         run: npm run test:e2e
+
+      - name: Upload unit-test coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-unit-test-coverage
+          path: frontend/coverage
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -82,7 +82,9 @@ jobs:
           path: frontend/playwright-report
           if-no-files-found: ignore
           retention-days: 7
+
       - name: Upload production build
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: worksphere-frontend
