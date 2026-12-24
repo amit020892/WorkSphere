@@ -4,7 +4,7 @@ test.describe('WorkSphere workspace navigation',()=>{
  test('opens each primary section',async({page})=>{
   await page.goto('/');
   const sections=[{label:'Projects',heading:'Projects',path:'/projects'},{label:'My tasks',heading:'My tasks',path:'/tasks'},{label:'Team',heading:'Team',path:'/team'},{label:'Reports',heading:'Reports',path:'/reports'},{label:'Settings',heading:'Settings',path:'/settings'}];
-  for(const section of sections){await page.getByRole('link',{name:section.label}).click();await expect(page).toHaveURL(new RegExp(section.path));await expect(page.getByRole('heading',{name:section.heading,exact:true})).toBeVisible();}
+  for(const section of sections){await page.locator('.sidebar').getByRole('link',{name:new RegExp(section.label)}).click();await expect(page).toHaveURL(new RegExp(section.path));await expect(page.getByRole('heading',{name:section.heading,exact:true})).toBeVisible();}
  });
  test('allows completing and reopening a dashboard priority',async({page})=>{
   await page.goto('/dashboard');const complete=page.getByRole('button',{name:'Mark task complete'}).first();
