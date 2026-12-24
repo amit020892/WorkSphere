@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DEMO_MEMBERS } from '../../../core/demo/demo-workspace.data';
+import { TeamDirectoryService } from '../data-access/team-directory.service';
 
 type MemberStatus = 'Active' | 'Invited' | 'Suspended';
 
@@ -128,7 +128,8 @@ export class TeamPageComponent {
   inviteRole = 'Developer';
   notice = '';
 
-  readonly members = DEMO_MEMBERS.map(member => ({ ...member }));
+  private readonly teamDirectory = inject(TeamDirectoryService);
+  readonly members = this.teamDirectory.getInitialMembers();
 
   setTab(tab: 'members' | 'organization' | 'invitations' | 'roles') { this.activeTab = tab; this.showInvite = false; this.notice = ''; }
   get invitedMembers() { return this.members.filter(member => member.status === 'Invited'); }
@@ -152,25 +153,18 @@ export class TeamPageComponent {
 
   invite(event: Event) {
     event.preventDefault();
-    const email = this.inviteEmail.trim().toLowerCase();
-    if (this.members.some(member => member.email.toLowerCase() === email)) {
-      this.notice = 'This email is already part of the workspace.';
+    const result = this.teamDirectory.invite(this.members, this.inviteEmail, this.inviteRole);
+    if (!result.member) {
+      this.notice = result.error || 'Unable to prepare invitation.';
       return;
     }
-    const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-    const initials = name.split(' ').map(part => part[0]).slice(0, 2).join('');
-    this.members.push({name,email,initials,role:this.inviteRole,status:'Invited',joined:'Pending',tone:'blue'});
+    this.members.push(result.member);
     this.inviteEmail = '';
     this.showInvite = false;
-    this.notice = `Invitation prepared for ${email}. This demo does not send email yet.`;
+    this.notice = `Invitation prepared for ${result.member.email}. This demo does not send email yet.`;
   }
 
   toggleStatus(member: typeof this.members[number]) {
-    if (member.status === 'Invited') {
-      this.notice = `Invitation reminder prepared for ${member.email}. Email delivery is not connected yet.`;
-      return;
-    }
-    member.status = member.status === 'Active' ? 'Suspended' : 'Active';
-    this.notice = `${member.name} is now ${member.status.toLowerCase()} in this demo workspace.`;
+    this.notice = this.teamDirectory.toggleStatus(member);
   }
 }

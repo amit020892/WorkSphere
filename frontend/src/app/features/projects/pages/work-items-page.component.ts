@@ -1,7 +1,8 @@
-import { Component, Input } from '@angular/core';
+import { ChangeDetectorRef, Component, Input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { canAddChild, defaultChildType, type ItemType } from '../domain/work-item-rules';
+import { parseCsvLine } from '../domain/csv-parser';
 
-type ItemType = 'Project' | 'Epic' | 'Feature' | 'PBI' | 'Task' | 'Subtask' | 'Bug' | 'Milestone';
 type ItemStatus = 'To do' | 'In progress' | 'In review' | 'Done';
 interface WorkItem {
   id: number; parentId: number | null; type: ItemType; title: string;
@@ -90,7 +91,7 @@ interface WorkItem {
         <div class="upload-area">
           <span class="upload-icon">⇧</span><h3>Upload a CSV template</h3>
           <p>Use the WorkSphere column format to preserve parent-child relationships.</p>
-          <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" aria-label="Choose a CSV file">
+          <input type="file" accept=".csv,text/csv" id="csv-upload" (change)="onFileSelected($event)" aria-label="Choose a CSV file">
           <button type="button" class="secondary" (click)="downloadTemplate()">Download blank CSV template</button>
         </div>
         @if (importError) { <p class="error">{{importError}}</p> }
@@ -110,6 +111,7 @@ interface WorkItem {
   `]
 })
 export class WorkItemsPageComponent {
+  constructor(private readonly changeDetector: ChangeDetectorRef) {}
   @Input() context: 'projects' | 'team' = 'projects';
   private _projectName = '';
   activeProjectId = 1;
@@ -164,7 +166,7 @@ export class WorkItemsPageComponent {
   itemsForStatus(status:ItemStatus){return this.scopedItems.filter(x=>x.status===status);}
   typeClass(type:ItemType){return type.toLowerCase();}
   typeHelp(type:ItemType){return ({Project:'The project that contains the complete delivery hierarchy.',Epic:'A major business outcome or initiative within a project.',Feature:'A capability delivered within an epic.',PBI:'A user need or product requirement.',Task:'A piece of implementation work.',Subtask:'A smaller action under a task.',Bug:'A defect linked to delivery work.',Milestone:'A significant project or epic checkpoint.'} as Record<ItemType,string>)[type];}
-  isAllowedParent(child:ItemType,parent:ItemType){const allowed:Record<ItemType,ItemType[]>={Project:[],Epic:['Project'],Feature:['Epic'],PBI:['Epic','Feature'],Task:['Epic','Feature','PBI'],Subtask:['Task'],Bug:['Epic','Feature','PBI','Task'],Milestone:['Project','Epic']};return allowed[child].includes(parent);}
+  isAllowedParent(child:ItemType,parent:ItemType){return canAddChild(child,parent);}
   typeSymbol(type:ItemType){return ({Project:'PR',Epic:'E',Feature:'F',PBI:'P',Task:'T',Subtask:'↳',Bug:'!',Milestone:'◆'} as Record<ItemType,string>)[type];}
   statusClass(status:ItemStatus){return status==='In progress'?'progress':status==='In review'?'review':status==='Done'?'done':'';}
   addItem(event:Event){
@@ -179,7 +181,7 @@ export class WorkItemsPageComponent {
     this.newTitle='';this.newParent='';this.newAssignee='';this.showCreate=false;this.notice='Work item added to the local demo hierarchy.';
   }
   openCreateDialog(){this.newTitle='';this.newAssignee='';this.newParent=this.projectTitle?String(this.activeProjectId):'';this.newType=this.projectTitle?'Epic':'Project';this.showCreate=true;}
-  addChild(parent:WorkItem){this.newTitle='';this.newAssignee='';this.newParent=String(parent.id);this.newType=parent.type==='Task'?'Subtask':parent.type==='Project'?'Epic':parent.type==='Epic'?'Feature':parent.type==='Feature'?'PBI':'Task';this.showCreate=true;this.notice='';}
+  addChild(parent:WorkItem){this.newTitle='';this.newAssignee='';this.newParent=String(parent.id);this.newType=defaultChildType(parent.type);this.showCreate=true;this.notice='';}
   cycleStatus(item:WorkItem){const i=this.statuses.indexOf(item.status);item.status=this.statuses[(i+1)%this.statuses.length];this.notice='Status changed locally to '+item.status+'.';}
   startDrag(event:DragEvent,item:WorkItem){this.draggedId=item.id;if(event.dataTransfer){event.dataTransfer.setData('text/plain',String(item.id));event.dataTransfer.effectAllowed='move';}}
   allowDrop(event:DragEvent){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';}
@@ -201,14 +203,14 @@ export class WorkItemsPageComponent {
     if(file.size>2*1024*1024){this.importError='File is larger than the 2 MB demo limit.';return;}
     try{
       const text=await file.text();const lines=text.split(/\r?\n/).filter(x=>x.trim().length>0);if(lines.length<2)throw new Error('The CSV must contain a header and at least one data row.');
-      const headers=this.parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
+      const headers=parseCsvLine(lines[0]).map(x=>x.trim().toLowerCase());const titleIndex=headers.indexOf('title');const typeIndex=headers.indexOf('type');
       if(titleIndex<0||typeIndex<0)throw new Error('Required columns are missing. Include at least Type and Title.');
       const get=(cells:string[],name:string,fallback='')=>{const i=headers.indexOf(name.toLowerCase());return i>=0?(cells[i]??fallback).trim():fallback;};
       const validTypes:ItemType[]=['Project','Epic','Feature','PBI','Task','Subtask','Bug','Milestone'];
       const validStatuses:ItemStatus[]=['To do','In progress','In review','Done'];
       const validPriorities=['Low','Medium','High'] as const;
       this.importRows=lines.slice(1).map((line,index)=>{
-        const c=this.parseCsvLine(line);
+        const c=parseCsvLine(line);
         const rawType=get(c,'type','Task');const rawStatus=get(c,'status','To do');const rawPriority=get(c,'priority','Medium');
         const type=validTypes.includes(rawType as ItemType)?rawType as ItemType:'Task';
         const status=validStatuses.includes(rawStatus as ItemStatus)?rawStatus as ItemStatus:'To do';
@@ -241,9 +243,9 @@ export class WorkItemsPageComponent {
           visited.add(current.externalKey);current=byKey.get(current.parentExternalKey);
         }
       }
-    }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];}
+      this.changeDetector.detectChanges();
+    }catch(error){this.importError=error instanceof Error?error.message:'Unable to read this CSV file.';this.importRows=[];this.changeDetector.detectChanges();}
   }
-  parseCsvLine(line:string):string[]{const result:string[]=[];let value='';let quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){result.push(value);value='';}else value+=ch;}result.push(value);return result;}
   confirmImport(){
     if(this.importErrorCount>0){this.importError='Resolve all validation issues before importing.';return;}
     const keyMap=new Map<string,number>();for(const row of this.importRows){const id=Math.max(0,...this.items.map(x=>x.id))+1;keyMap.set(row.externalKey,id);this.items.push({id,parentId:this.projectTitle?this.activeProjectId:null,type:row.type==='Project'&&this.projectTitle?'Epic':row.type,title:row.title,status:row.status,priority:row.priority,assignee:row.assignee||'Unassigned'});}
