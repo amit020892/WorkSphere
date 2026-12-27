@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DEMO_TASKS, DEMO_REFERENCE_DATE_LABEL } from '../../../core/demo/demo-workspace.data';
+import { DEMO_TASKS } from '../../../core/demo/demo-workspace.data';
 
 type TaskStatus = 'To do' | 'In progress' | 'Completed';
 type TaskPriority = 'Low' | 'Medium' | 'High';
