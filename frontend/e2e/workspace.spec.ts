@@ -11,7 +11,7 @@ test.describe('WorkSphere workspace navigation', () => {
     await page.goto('/');
     const sections = [
       { label: 'Projects', heading: 'Projects', path: '/projects' },
-      { label: 'My tasks', heading: 'My tasks', path: '/tasks' },
+      { label: 'My tasks', heading: 'Task overview', path: '/tasks' },
       { label: 'Team', heading: 'Team', path: '/team' },
       { label: 'Reports', heading: 'Reports', path: '/reports' },
       { label: 'Settings', heading: 'Settings', path: '/settings' }
@@ -84,7 +84,7 @@ test.describe('WorkSphere workspace navigation', () => {
 
   test('creates a task from the task workspace', async ({ page }) => {
     await page.goto('/tasks');
-    await page.getByRole('button', { name: /add task/i }).click();
+    await page.getByRole('button', { name: /create task/i }).click();
     await page.locator('input[name="title"]').fill('E2E regression task');
     await page.locator('input[name="project"]').fill('Customer Portal');
     await page.locator('input[name="due"]').fill('2027-01-15');
