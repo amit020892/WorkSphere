@@ -27,7 +27,7 @@ type TaskPriority = 'Low' | 'Medium' | 'High';
     @if (notice) { <p class="notice" role="status" aria-live="polite">{{ notice }}</p> }
 
     <section class="overview" aria-label="Task summary">
-      <article class="metric"><span>All tasks</span><strong>{{ tasks.length }}</strong><small>In this demo workspace</small></article>
+      <article class="metric"><span>All tasks</span><strong>{{ filteredTasks.length }}</strong><small>In this demo workspace</small></article>
       <article class="metric"><span>High priority</span><strong>{{ priorityCount('High') }}</strong><small>Needs attention</small></article>
       <article class="metric"><span>In progress</span><strong>{{ count('In progress') }}</strong><small>Currently active</small></article>
       <article class="metric"><span>Completed</span><strong>{{ count('Completed') }}</strong><small>{{ completionRate }}% of tasks</small></article>
@@ -97,9 +97,9 @@ export class TasksPageComponent {
     );
   }
   tasksFor(status: TaskStatus) { return this.filteredTasks.filter(task => task.status === status); }
-  count(status: TaskStatus) { return this.tasks.filter(task => task.status === status).length; }
-  priorityCount(priority: TaskPriority) { return this.tasks.filter(task => task.priority === priority).length; }
-  get completionRate() { return this.tasks.length ? Math.round(this.count('Completed') / this.tasks.length * 100) : 0; }
+  count(status: TaskStatus) { return this.filteredTasks.filter(task => task.status === status).length; }
+  priorityCount(priority: TaskPriority) { return this.filteredTasks.filter(task => task.priority === priority).length; }
+  get completionRate() { return this.filteredTasks.length ? Math.round(this.count('Completed') / this.filteredTasks.length * 100) : 0; }
   statusTone(status: TaskStatus) { return status === 'In progress' ? 'progress' : status === 'Completed' ? 'completed' : 'todo'; }
   setStatus(task: typeof this.tasks[number], status: TaskStatus) { task.status = status; this.notice = 'Task status updated in this demo workspace.'; }
   toggle(task: typeof this.tasks[number]) { this.setStatus(task, task.status === 'Completed' ? 'To do' : 'Completed'); }
