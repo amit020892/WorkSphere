@@ -84,7 +84,7 @@ test.describe('WorkSphere workspace navigation', () => {
 
   test('creates a task from the task workspace', async ({ page }) => {
     await page.goto('/tasks');
-    await page.getByRole('button', { name: /create task/i }).click();
+    await page.getByRole('button', { name: '＋ Create task', exact: true }).click();
     await page.locator('input[name="title"]').fill('E2E regression task');
     await page.locator('input[name="project"]').fill('Customer Portal');
     await page.locator('input[name="due"]').fill('2027-01-15');
