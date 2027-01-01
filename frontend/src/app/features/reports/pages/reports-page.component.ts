@@ -24,7 +24,7 @@ import { summarizeTasks, summarizeMembers, summarizePriorities } from '../../../
       </section>
 
       <section class="panel status-panel">
-        <div class="panel-head"><div><h2>Task status</h2><p>Distribution across the five demo tasks.</p></div><span class="panel-icon">◎</span></div>
+        <div class="panel-head"><div><h2>Task status</h2><p>Distribution across {{ taskMetrics.total }} demo tasks.</p></div><span class="panel-icon">◎</span></div>
         <div class="status-total"><strong>{{ taskMetrics.total }}</strong><span>total tasks</span></div>
         <div class="stacked-bar"><span class="todo" [style.width.%]="taskMetrics.toDo / taskMetrics.total * 100"></span><span class="inprogress" [style.width.%]="taskMetrics.inProgress / taskMetrics.total * 100"></span><span class="completed" [style.width.%]="taskMetrics.completed / taskMetrics.total * 100"></span></div>
         <div class="legend"><div><i class="todo-dot"></i><span>To do</span><b>{{ taskMetrics.toDo }}</b></div><div><i class="progress-dot"></i><span>In progress</span><b>{{ taskMetrics.inProgress }}</b></div><div><i class="complete-dot"></i><span>Completed</span><b>{{ taskMetrics.completed }}</b></div></div>
