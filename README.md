@@ -6,8 +6,8 @@ WorkSphere is a multi-tenant SaaS platform designed to help organizations manage
 
 The project emphasizes **clean architecture, modular design, security, database isolation, scalability, and maintainability**.
 
-> **Project Status:** Under Development  
-> Architecture and core requirements documentation have been established. Application implementation is being planned and developed incrementally.
+ > **Project Status:** Interactive frontend demo in development  
+> The Angular demo includes workspace overview, project/work-item hierarchy, task Kanban, team directory and organization structure, reports, and workspace settings. These flows currently use in-memory sample data; production API persistence, authentication and server-side authorization are not connected.
 
 ---
 
@@ -26,6 +26,7 @@ The project emphasizes **clean architecture, modular design, security, database 
 - [Development Roadmap](#development-roadmap)
 - [Getting Started](#getting-started)
 - [Project Status](#project-status)
+- [Sunday Demo Runbook](docs/demo/sunday-demo-runbook.md)
 - [Learning and Engineering Goals](#learning-and-engineering-goals)
 
 ---
@@ -84,7 +85,7 @@ WorkSphere aims to address these challenges through a centralized, modular, and 
 
 ## Planned Features
 
-The following features define the intended product scope. They should not be interpreted as already implemented.
+The following features define the intended product scope. The interactive frontend demo currently covers selected project, task, team, reporting and settings workflows using sample data; the complete SaaS capabilities below are not yet implemented.
 
 | Module | Planned Capabilities |
 |---|---|
