@@ -9,7 +9,7 @@ import { summarizeTasks, summarizeMembers } from '../../../shared/utils/workspac
   imports: [RouterLink],
   template: `
     <div class="page-heading">
-      <div><p class="eyebrow">THURSDAY, 24 DECEMBER 2026 <span class="live-dot"></span> DEMO WORKSPACE</p><h1>Good morning, Amit <span>✦</span></h1><p class="subtitle">Your workspace at a glance. Here’s what your team is working on.</p></div>
+      <div><p class="eyebrow">FRIDAY, 1 JANUARY 2027 <span class="live-dot"></span> DEMO WORKSPACE</p><h1>Good morning, Amit <span>✦</span></h1><p class="subtitle">Your workspace at a glance. Here’s what your team is working on.</p></div>
       <a class="primary-button" routerLink="/projects"><span>＋</span> Create project</a>
     </div>
 
@@ -42,7 +42,7 @@ import { summarizeTasks, summarizeMembers } from '../../../shared/utils/workspac
             <div class="task-row"><button class="task-check" type="button" [class.done]="task.done" [attr.aria-pressed]="task.done" [attr.aria-label]="task.done ? 'Mark task incomplete' : 'Mark task complete'" (click)="toggleTask(task)"></button><div class="task-info"><strong [class.completed]="task.done">{{ task.title }}</strong><small>{{ task.project }}</small></div><span class="priority" [class]="task.priorityTone">{{ task.priority }}</span></div>
           }
         </div>
-        <div class="activity-footer">5 sample tasks are tracked in this workspace. <a routerLink="/tasks">Review task list</a></div>
+        <div class="activity-footer">{{ tasks.length }} sample tasks are tracked in this workspace. <a routerLink="/tasks">Review task list</a></div>
       </section>
     </div>
     <div class="demo-note"><span>✦</span><div><strong>You're exploring a demonstration workspace</strong><p>Try creating a project, changing task status, inviting a teammate or switching the project hierarchy view. Changes are temporary and reset when the app reloads.</p></div></div>
