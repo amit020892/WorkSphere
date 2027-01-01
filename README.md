@@ -6,7 +6,7 @@ WorkSphere is a multi-tenant SaaS platform designed to help organizations manage
 
 The project emphasizes **clean architecture, modular design, security, database isolation, scalability, and maintainability**.
 
- > **Project Status:** Interactive frontend demo in development  
+**Project Status:** Interactive frontend demo in development  
 > The Angular demo includes workspace overview, project/work-item hierarchy, task Kanban, team directory and organization structure, reports, and workspace settings. These flows currently use in-memory sample data; production API persistence, authentication and server-side authorization are not connected.
 
 ---
