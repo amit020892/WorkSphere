@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 @Component({
@@ -7,7 +7,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   template: `
     <a class="skip-link" href="#main-content">Skip to main content</a>
-    <div class="app-shell">
+    <div class="app-shell" [attr.data-theme]="theme()">
       <aside class="sidebar" aria-label="Workspace navigation">
         <a class="brand" routerLink="/dashboard" aria-label="WorkSphere home"><span class="brand-mark">W</span><span class="brand-name">worksphere<span>.</span></span></a>
         <div class="workspace-switcher" aria-label="Current workspace">
@@ -34,11 +34,22 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         </div>
       </aside>
       <main class="main-area" id="main-content">
-        <header class="topbar"><div class="breadcrumb"><span>Acme Studio</span><span class="slash">/</span><strong>Workspace</strong><span class="demo-chip"><i></i> INTERACTIVE DEMO</span></div><div class="topbar-actions"><span class="topbar-note">Sample workspace · Changes are temporary</span><span class="topbar-divider"></span><span class="topbar-user"><span class="user-avatar small">AK</span><span>Amit Kumar</span></span></div></header>
+        <header class="topbar"><div class="breadcrumb"><span>Acme Studio</span><span class="slash">/</span><strong>Workspace</strong><span class="demo-chip"><i></i> INTERACTIVE DEMO</span></div><div class="topbar-actions"><span class="topbar-note">Sample workspace · Changes are temporary</span><button class="theme-switch" type="button" (click)="cycleTheme()" aria-label="Change workspace colour theme"><span class="theme-switch-dot"></span><span>{{ themeLabel() }}</span><span class="theme-switch-arrows">↻</span></button><span class="topbar-divider"></span><span class="topbar-user"><span class="user-avatar small">AK</span><span>Amit Kumar</span></span></div></header>
         <section class="page-content"><router-outlet /></section>
       </main>
     </div>
   `,
   styleUrl: './app.component.scss'
 })
-export class AppComponent {}
+export class AppComponent {
+  readonly theme = signal<'aurora' | 'ocean' | 'sunset'>('aurora');
+
+  themeLabel(): string {
+    return { aurora: 'Aurora', ocean: 'Ocean', sunset: 'Sunset' }[this.theme()];
+  }
+
+  cycleTheme(): void {
+    const next = { aurora: 'ocean', ocean: 'sunset', sunset: 'aurora' } as const;
+    this.theme.set(next[this.theme()]);
+  }
+}
