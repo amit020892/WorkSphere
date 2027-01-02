@@ -121,3 +121,43 @@ input:focus, textarea:focus {
   .breadcrumb, .topbar-actions { min-width: 0; }
   .page-content > * { min-width: 0; max-width: 100%; }
 }
+
+
+/* Viewport containment: keep wide boards and long controls inside the workspace. */
+html, body, ws-root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 320px;
+}
+html, body {
+  overflow-x: hidden;
+}
+ws-root, .app-shell, .main-area, .page-content {
+  min-width: 0;
+  max-width: 100%;
+}
+.app-shell {
+  width: 100%;
+  overflow-x: clip;
+}
+.main-area {
+  flex: 1 1 0%;
+  width: 0;
+  overflow-x: clip;
+}
+.page-content {
+  width: 100%;
+  overflow-x: clip;
+}
+.page-content router-outlet + * {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.page-content * {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .main-area { width: 100%; }
+}
