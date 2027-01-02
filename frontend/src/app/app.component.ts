@@ -42,7 +42,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   styleUrl: './app.component.scss'
 })
 export class AppComponent {
-  readonly theme = signal<'aurora' | 'ocean' | 'sunset'>('aurora');
+  readonly theme = signal<'aurora' | 'ocean' | 'sunset'>('ocean');
 
   themeLabel(): string {
     return { aurora: 'Aurora', ocean: 'Ocean', sunset: 'Sunset' }[this.theme()];
