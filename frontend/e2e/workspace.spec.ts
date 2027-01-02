@@ -2,13 +2,13 @@ import { expect, test } from '@playwright/test';
 
 test.describe('WorkSphere workspace navigation', () => {
   test('redirects workspace root to overview', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#/');
     await expect(page).toHaveURL(/dashboard$/);
     await expect(page.getByRole('heading', { name: /good morning/i })).toBeVisible();
   });
 
   test('opens each primary section', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/#/');
     const sections = [
       { label: 'Projects', heading: 'Projects', path: '/projects' },
       { label: 'My tasks', heading: 'Task overview', path: '/tasks' },
@@ -24,7 +24,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('allows completing and reopening a dashboard priority', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/#/dashboard');
     const complete = page.getByRole('button', { name: 'Mark task complete' }).first();
     await expect(complete).toHaveAttribute('aria-pressed', 'false');
     await complete.click();
@@ -32,7 +32,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('renders report sections from the shared baseline', async ({ page }) => {
-    await page.goto('/reports');
+    await page.goto('/#/reports');
     await expect(page.getByText('Projects tracked')).toBeVisible();
     await expect(page.getByText('Tasks tracked')).toBeVisible();
     await expect(page.getByText('Workspace access')).toBeVisible();
@@ -40,7 +40,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('creates a project with the selected DevOps setup', async ({ page }) => {
-    await page.goto('/projects');
+    await page.goto('/#/projects');
     await page.getByRole('button', { name: /new project/i }).click();
     await page.getByLabel(/project name/i).fill('E2E Customer Portal');
     await page.getByLabel('Description Optional').fill('Created by the browser regression suite.');
@@ -56,7 +56,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('adds a project-scoped hierarchy item', async ({ page }) => {
-    await page.goto('/projects');
+    await page.goto('/#/projects');
     await page.getByRole('button', { name: 'Website redesign' }).click();
     await page.getByRole('button', { name: /add work item/i }).click();
     await page.getByLabel('Title').fill('E2E onboarding epic');
@@ -68,7 +68,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('invites a workspace member and lists the pending invitation', async ({ page }) => {
-    await page.goto('/team');
+    await page.goto('/#/team');
     await page.getByRole('button', { name: /invite people/i }).click();
     await page.getByLabel('Email address').fill('e2e.member@worksphere.test');
     await page.getByLabel('Workspace role').selectOption('Tester');
@@ -83,7 +83,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('creates a task from the task workspace', async ({ page }) => {
-    await page.goto('/tasks');
+    await page.goto('/#/tasks');
     await page.getByRole('button', { name: '＋ Create task', exact: true }).click();
     await page.locator('input[name="title"]').fill('E2E regression task');
     await page.locator('input[name="project"]').fill('Customer Portal');
@@ -95,7 +95,7 @@ test.describe('WorkSphere workspace navigation', () => {
   });
 
   test('previews and imports a valid parent-linked CSV file', async ({ page }) => {
-    await page.goto('/projects');
+    await page.goto('/#/projects');
     await page.getByRole('button', { name: 'Website redesign' }).click();
     await page.getByRole('button', { name: 'Import & templates' }).click();
     const csv = [
@@ -121,7 +121,7 @@ test.describe('WorkSphere workspace navigation', () => {
 
   test('mobile layout stays within the viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/dashboard');
+    await page.goto('/#/dashboard');
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(390);
   });
